@@ -31,8 +31,8 @@ def delete_job(existing: models.Job = Depends(job_or_404), db: Session = Depends
 
 @router.post("/{job_id}/rates", response_model=schemas.RateChangeResult)
 def set_rate(payload: schemas.JobRateSet, job: models.Job = Depends(job_or_404), db: Session = Depends(get_db)):
-    """Nowa stawka od danego miesiąca (albo zmiana istniejącej pozycji)."""
-    return crud.set_job_rate(db, job, payload.year, payload.month, payload.hourly_rate)
+    """Nowa stawka od danego dnia (albo zmiana pozycji z tego samego miesiąca)."""
+    return crud.set_job_rate(db, job, payload.valid_from, payload.hourly_rate)
 
 
 @router.delete("/{job_id}/rates/{rate_id}", response_model=schemas.RateChangeResult)

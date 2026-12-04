@@ -101,6 +101,13 @@ def any_active_vat_payer(db: Session, year: int, month: int) -> bool:
 
 
 # ---------- Historia stawek ----------
+#
+# Zmiana stawki obowiązuje od konkretnego dnia. Wpisy są miesięczne (jedna
+# liczba godzin na miesiąc), więc:
+#  - zmiana od 1. dnia -> nowa stawka od tego miesiąca,
+#  - zmiana w trakcie miesiąca -> ten miesiąc ("przejściowy") liczy się
+#    jeszcze starą stawką i NIE jest przeliczany automatycznie (frontend
+#    podświetla go do ręcznej poprawki), nowa stawka pełna od kolejnego.
 
 def _ym(year: int, month: int) -> int:
     return year * 12 + month - 1
@@ -115,17 +122,41 @@ def _job_rates(db: Session, job_id: int) -> list[models.JobRate]:
     return list(db.scalars(stmt))
 
 
-def _apply_rate(db: Session, job_id: int, start: int, end: int | None, rate: float) -> dict:
-    """Ustawia stawkę we wpisach pracy z miesięcy [start, end) i przelicza
-    przychód netto (godziny × stawka). Wpisy ZAFAKTUROWANE zostają bez zmian -
-    trzymają faktyczną stawkę z faktury. Wpisy bez godzin i bez stawki (np.
-    sama kwota netto) też są pomijane."""
+def _full_start(rate: models.JobRate) -> int:
+    """Pierwszy miesiąc, w którym stawka obowiązuje przez cały miesiąc."""
+    return _ym(rate.year, rate.month) + (1 if rate.day > 1 else 0)
+
+
+def _rate_for_month(rates: list[models.JobRate], ym: int) -> float | None:
+    if not rates:
+        return None
+    found = rates[0].hourly_rate
+    for r in rates:
+        if _full_start(r) <= ym:
+            found = r.hourly_rate
+    return found
+
+
+def _transition_months(rates: list[models.JobRate]) -> set[int]:
+    return {_ym(r.year, r.month) for r in rates[1:] if r.day > 1}
+
+
+def _reapply_rates(db: Session, job_id: int, start: int, end: int | None) -> dict:
+    """Ustawia we wpisach z miesięcy [start, end) stawkę wynikającą z historii
+    i przelicza przychód netto (godziny × stawka). Pomija: wpisy ZAFAKTUROWANE
+    (trzymają faktyczną stawkę z faktury), miesiące przejściowe (do ręcznej
+    poprawki) oraz wpisy bez godzin i bez stawki (sama kwota netto)."""
+    rates = _job_rates(db, job_id)
+    transition = _transition_months(rates)
     updated = skipped_invoiced = 0
     for entry in db.scalars(select(models.MonthlyEntry).where(models.MonthlyEntry.job_id == job_id)):
         ym = _ym(entry.year, entry.month)
-        if ym < start or (end is not None and ym >= end):
+        if ym < start or (end is not None and ym >= end) or ym in transition:
             continue
         if entry.hours is None and entry.hourly_rate is None:
+            continue
+        rate = _rate_for_month(rates, ym)
+        if rate is None:
             continue
         new_net = round(entry.hours * rate, 2) if entry.hours is not None else entry.net_revenue
         if entry.hourly_rate == rate and entry.net_revenue == new_net:
@@ -139,26 +170,33 @@ def _apply_rate(db: Session, job_id: int, start: int, end: int | None, rate: flo
     return {"updated": updated, "skipped_invoiced": skipped_invoiced}
 
 
+def _next_full_start(db: Session, job_id: int, after_ym: int) -> int | None:
+    later = [_full_start(r) for r in _job_rates(db, job_id) if _ym(r.year, r.month) > after_ym]
+    return min(later) if later else None
+
+
 def _sync_current_rate(db: Session, job: models.Job) -> None:
     rates = _job_rates(db, job.id)
     job.default_hourly_rate = rates[-1].hourly_rate if rates else None
 
 
-def set_job_rate(db: Session, job: models.Job, year: int, month: int, hourly_rate: float) -> dict:
-    """Dodaje (albo zmienia) stawkę obowiązującą od danego miesiąca i stosuje
-    ją do wpisów aż do następnej zmiany stawki."""
+def set_job_rate(db: Session, job: models.Job, valid_from: date, hourly_rate: float) -> dict:
+    """Dodaje (albo zmienia) stawkę obowiązującą od danego dnia i stosuje ją
+    do wpisów aż do następnej zmiany stawki. Jedna zmiana na miesiąc - ponowne
+    ustawienie w tym samym miesiącu zmienia istniejącą pozycję."""
+    year, month, day = valid_from.year, valid_from.month, valid_from.day
     existing = db.scalars(select(models.JobRate).where(
         models.JobRate.job_id == job.id, models.JobRate.year == year, models.JobRate.month == month,
     )).first()
     if existing is None:
-        db.add(models.JobRate(job_id=job.id, year=year, month=month, hourly_rate=hourly_rate))
+        db.add(models.JobRate(job_id=job.id, year=year, month=month, day=day, hourly_rate=hourly_rate))
     else:
+        existing.day = day
         existing.hourly_rate = hourly_rate
     db.flush()
 
     start = _ym(year, month)
-    later = [_ym(r.year, r.month) for r in _job_rates(db, job.id) if _ym(r.year, r.month) > start]
-    result = _apply_rate(db, job.id, start, min(later) if later else None, hourly_rate)
+    result = _reapply_rates(db, job.id, start, _next_full_start(db, job.id, start))
     _sync_current_rate(db, job)
     db.commit()
     return result
@@ -168,15 +206,13 @@ def delete_job_rate(db: Session, job: models.Job, rate: models.JobRate) -> dict:
     """Usuwa pozycję historii. Wpisy z jej okresu wracają do stawki
     poprzedniej (jeśli taka jest - inaczej zostają bez zmian)."""
     start = _ym(rate.year, rate.month)
-    others = [r for r in _job_rates(db, job.id) if r.id != rate.id]
-    previous = [r for r in others if _ym(r.year, r.month) < start]
-    later = [_ym(r.year, r.month) for r in others if _ym(r.year, r.month) > start]
+    had_previous = any(_ym(r.year, r.month) < start for r in _job_rates(db, job.id))
     db.delete(rate)
     db.flush()
 
     result = {"updated": 0, "skipped_invoiced": 0}
-    if previous:
-        result = _apply_rate(db, job.id, start, min(later) if later else None, previous[-1].hourly_rate)
+    if had_previous:
+        result = _reapply_rates(db, job.id, start, _next_full_start(db, job.id, start))
     _sync_current_rate(db, job)
     db.commit()
     return result

@@ -71,18 +71,32 @@ export function jobOverlapsYear(job, year) {
   return startY <= year && year <= endY;
 }
 
-// Stawka z historii obowiązująca w danym miesiącu: ostatnia zmiana nie
-// późniejsza niż ten miesiąc; przed pierwszą zmianą - pierwsza stawka.
+// Historia stawek: zmiana obowiązuje od konkretnego dnia. Zmiana od 1. dnia
+// działa od tego miesiąca; zmiana w trakcie miesiąca - od kolejnego, a sam
+// miesiąc przejściowy liczy się jeszcze starą stawką (do ręcznej poprawki).
+const rateFullStart = (r) => r.year * 12 + (r.month - 1) + (r.day > 1 ? 1 : 0);
+
 export function effectiveRate(job, year, month) {
   const rates = job.rates ?? [];
   if (rates.length === 0) return job.default_hourly_rate ?? null;
   const ym = year * 12 + (month - 1);
   let found = rates[0].hourly_rate;
   for (const r of rates) {
-    if (r.year * 12 + (r.month - 1) <= ym) found = r.hourly_rate;
+    if (rateFullStart(r) <= ym) found = r.hourly_rate;
   }
   return found;
 }
+
+// Zmiana stawki w trakcie danego miesiąca (miesiąc przejściowy) albo null.
+export function rateTransition(job, year, month) {
+  const rates = job.rates ?? [];
+  const idx = rates.findIndex((r, i) => i > 0 && r.year === year && r.month === month && r.day > 1);
+  if (idx < 0) return null;
+  return { day: rates[idx].day, oldRate: effectiveRate(job, year, month), newRate: rates[idx].hourly_rate };
+}
+
+export const fmtDate = (year, month, day = 1) =>
+  `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
 
 export const fmtYM = (year, month) => `${String(month).padStart(2, "0")}.${year}`;
 

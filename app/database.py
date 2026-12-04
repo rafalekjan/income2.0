@@ -132,6 +132,8 @@ def run_migrations():
         # (ExpenseTransferCategory) - stara kolumna per wpis jest zbędna.
         _drop_column(conn, "expenses", _columns(conn, "expenses"), "excluded_from_total")
 
+        _add_column(conn, "job_rates", _columns(conn, "job_rates"), "day", "INTEGER NOT NULL DEFAULT 1")
+
         # Wersjonowane, jednorazowe kroki danych (PRAGMA user_version).
         version = conn.exec_driver_sql("PRAGMA user_version").scalar()
         if version < 1:

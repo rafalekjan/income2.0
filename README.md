@@ -49,13 +49,16 @@ kontenera.
   wygoda przy powtarzalnych rachunkach, każdą pozycję można potem dowolnie
   zmienić lub usunąć.
 - **Ustawienia** — tu też mieszczą się **Prace** (dodawanie/edycja/kończenie
-  prac UoP i B2B, dowolna liczba, w dowolnym momencie). Pod każdą pracą B2B
-  jest **historia stawek/h** ("od 07.2024: 140 zł → od 07.2025: 150 zł …") z
-  przyciskiem "Nowa stawka od miesiąca". Nowa (albo zmieniona/usunięta)
-  stawka przelicza wpisy od tego miesiąca do następnej zmiany stawki —
-  **poza miesiącami z zaznaczoną fakturą**, które zawsze trzymają faktyczną
-  stawkę. Przy pierwszym uruchomieniu historia jest jednorazowo odtwarzana z
-  istniejących wpisów (bez zmieniania ich). Dalej są stawki/kwoty
+  prac UoP i B2B, dowolna liczba, w dowolnym momencie). W tabeli prac widać tylko aktualną
+  stawkę/h; pełna **historia stawek** jest w oknie edycji pracy ("od
+  01.07.2024: 140 zł, od 01.07.2025: 150 zł …", przycisk "Nowa stawka od
+  dnia"). Zmiana od 1. dnia działa od tego miesiąca; zmiana **w trakcie
+  miesiąca** zostawia ten miesiąc ze starą stawką i podświetla go w Dochodach
+  na czerwono, dopóki nie poprawisz ręcznie kwoty netto (nowa stawka pełna od
+  kolejnego miesiąca). Nowa/zmieniona/usunięta stawka przelicza wpisy do
+  następnej zmiany — **poza miesiącami z zaznaczoną fakturą**, które zawsze
+  trzymają faktyczną stawkę. Przy pierwszym uruchomieniu historia jest
+  jednorazowo odtwarzana z istniejących wpisów (bez zmieniania ich). Dalej są stawki/kwoty
   używane do automatycznych wyliczeń ZUS/PIT/VAT, osobno na każdy rok (bo
   zmieniają się co roku), w tym:
   - ZUS społeczny osobno dla przypadku "bez UoP" i "przy zbiegu z UoP" (gdy w

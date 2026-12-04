@@ -43,7 +43,7 @@ class Job(Base):
 
 
 class JobRate(Base):
-    """Stawka godzinowa pracy obowiązująca OD danego miesiąca (do następnej
+    """Stawka godzinowa pracy obowiązująca OD danego dnia (do następnej
     zmiany). Historia stawek - zamiast jednej "domyślnej" stawki nadpisywanej
     przy każdej zmianie. Job.default_hourly_rate trzyma kopię najnowszej."""
 
@@ -54,6 +54,8 @@ class JobRate(Base):
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
     year: Mapped[int] = mapped_column(Integer)
     month: Mapped[int] = mapped_column(Integer)
+    # Dzień miesiąca, od którego obowiązuje stawka (1 = od początku miesiąca).
+    day: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     hourly_rate: Mapped[float] = mapped_column(Float)
 
     job: Mapped["Job"] = relationship(back_populates="rates")

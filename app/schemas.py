@@ -43,10 +43,12 @@ class JobRateOut(BaseModel):
     id: int
     year: int
     month: int
+    day: int
     hourly_rate: float
 
 
-class JobRateSet(YearMonth):
+class JobRateSet(BaseModel):
+    valid_from: date
     hourly_rate: float = Field(gt=0)
 
 

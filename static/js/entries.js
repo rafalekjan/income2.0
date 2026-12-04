@@ -3,7 +3,7 @@ import { icon } from "./icons.js";
 import { state } from "./state.js";
 import { bindYearNav, expandButton, failed, kpi, pageHead, saved, skeleton, toast, yearNavHtml } from "./ui.js";
 import {
-  MONTHS, MONTH_NUMBERS, currentYear, effectiveRate, esc, evalCalcExpr, fmtMoney, jobOverlapsYear,
+  MONTHS, MONTH_NUMBERS, currentYear, effectiveRate, esc, fmtDate, rateTransition, evalCalcExpr, fmtMoney, jobOverlapsYear,
   monthActive, parseCalcInput, roundCell, sum, tintClass,
 } from "./utils.js";
 
@@ -130,11 +130,14 @@ function renderJobsTable() {
       // Stawka pochodzi z historii stawek pracy (Ustawienia). Zapisany wpis
       // trzyma swoją faktyczną stawkę - np. zafakturowany ze starą stawką.
       const rateValue = roundCell(e.hourly_rate ?? (active && !isFixed ? effectiveRate(job, year, month) : null));
+      const review = reviewInfo(job, month, stored);
+      const reviewCls = review ? "needs-review" : "";
+      const reviewTitle = review ? ` title="${esc(review)}"` : "";
 
       return `
         <td class="${t} group-start group-hours"><input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(e.hours)}" /></td>
-        <td class="${t} group-rate"><input type="text" class="f-rate readonly ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateValue}" readonly tabindex="-1" title="Stawka z historii stawek — zmienisz ją w Ustawieniach, pod pracą" /></td>
-        <td class="${t} group-net"><input type="text" inputmode="decimal" class="f-net ${dim}" ${data} id="net-${job.id}-${month}" value="${netValue}" /></td>
+        <td class="${t} group-rate ${reviewCls}"${reviewTitle}><input type="text" class="f-rate readonly ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateValue}" readonly tabindex="-1" ${review ? "" : 'title="Stawka z historii stawek — zmienisz ją w Ustawieniach (edycja pracy)"'} /></td>
+        <td class="${t} group-net ${reviewCls}"${reviewTitle}><input type="text" inputmode="decimal" class="f-net ${dim}" ${data} id="net-${job.id}-${month}" value="${netValue}" /></td>
         <td class="${t} group-invoiced"><input type="checkbox" class="f-invoiced ${dim}" ${data} id="invoiced-${job.id}-${month}" ${e.invoiced ? "checked" : ""} title="Faktura wystawiona" /></td>`;
     }).join("");
 
@@ -165,6 +168,33 @@ function renderJobsTable() {
     toast(`Wyczyszczono ${toClear.length} nieaktywnych wpisów`);
     toClear.forEach(({ jobId, month }) => saveEntry(jobId, month));
   }
+}
+
+// Miesiąc, w którym stawka zmienia się w trakcie: liczony starą stawką i
+// podświetlony, dopóki kwota netto nie zostanie poprawiona ręcznie (tzn.
+// różni się od godzin × stara i godzin × nowa stawka).
+function reviewInfo(job, month, entry) {
+  if (!isB2B(job) || job.fixed_monthly_net != null) return null;
+  const tr = rateTransition(job, view.year, month);
+  if (!tr) return null;
+  if (entry?.hours) {
+    const net = entry.net_revenue;
+    const asIs = [tr.oldRate, tr.newRate].some((r) => Math.abs(entry.hours * r - net) < 0.01);
+    if (!asIs) return null;
+  }
+  return `Zmiana stawki od ${fmtDate(view.year, month, tr.day)}: ${roundCell(tr.oldRate)} → ${roundCell(tr.newRate)} zł/h. `
+    + "Miesiąc liczony starą stawką — sprawdź godziny po zmianie i popraw kwotę netto.";
+}
+
+function refreshReview(jobId, month) {
+  const job = jobById(jobId);
+  const info = reviewInfo(job, month, view.byJob[jobId]?.[month]);
+  ["rate", "net"].forEach((f) => {
+    const td = document.getElementById(`${f}-${jobId}-${month}`)?.closest("td");
+    if (!td) return;
+    td.classList.toggle("needs-review", !!info);
+    if (info) td.title = info; else td.removeAttribute("title");
+  });
 }
 
 const FEE_KINDS = [
@@ -326,6 +356,7 @@ async function saveEntry(jobId, month) {
   try {
     const result = await api.post("/api/entries", payload);
     (view.byJob[jobId] ??= {})[month] = result;
+    refreshReview(jobId, month);
     updateSummary();
     saved();
   } catch {
