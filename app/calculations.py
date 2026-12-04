@@ -55,3 +55,7 @@ DEFAULT_YEAR_SETTINGS = dict(
     pit_fixed_amount=0.0,
     vat_rate=0.23,
 )
+
+# Pola ustawień rocznych (bez klucza `year`) - używane przy kopiowaniu
+# ustawień z poprzedniego roku.
+SETTINGS_FIELDS = tuple(DEFAULT_YEAR_SETTINGS)

@@ -2,31 +2,50 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Income2 — dochody</title>
+  <script>
+    // Motyw ustawiany przed pierwszym renderem, żeby nie było "mrugnięcia".
+    try {
+      const t = localStorage.getItem("income2-theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <header>
-    <h1>💰 Income2</h1>
-    <nav>
-      <button data-tab="dashboard" class="active">Dashboard</button>
-      <button data-tab="entries">Dochody</button>
-      <button data-tab="expenses">Wydatki</button>
-      <button data-tab="settings">Ustawienia</button>
-    </nav>
-  </header>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" data-icon="wallet"></span> Income2</div>
+      <nav class="nav">
+        <a class="nav-link" href="#dashboard" data-tab="dashboard"><span data-icon="grid"></span><span>Dashboard</span></a>
+        <a class="nav-link" href="#entries" data-tab="entries"><span data-icon="trending"></span><span>Dochody</span></a>
+        <a class="nav-link" href="#expenses" data-tab="expenses"><span data-icon="receipt"></span><span>Wydatki</span></a>
+        <a class="nav-link" href="#settings" data-tab="settings"><span data-icon="sliders"></span><span>Ustawienia</span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="theme-switch" role="group" aria-label="Motyw">
+          <button type="button" data-theme-choice="light" title="Jasny"><span data-icon="sun"></span></button>
+          <button type="button" data-theme-choice="auto" title="Systemowy"><span data-icon="monitor"></span></button>
+          <button type="button" data-theme-choice="dark" title="Ciemny"><span data-icon="moon"></span></button>
+        </div>
+      </div>
+    </aside>
 
-  <div id="toast-container"></div>
+    <main class="content">
+      <section id="view-dashboard" class="view"></section>
+      <section id="view-entries" class="view wide"></section>
+      <section id="view-expenses" class="view wide"></section>
+      <section id="view-settings" class="view"></section>
+    </main>
+  </div>
 
-  <main>
-    <section id="view-dashboard" class="view active"></section>
-    <section id="view-entries" class="view"></section>
-    <section id="view-expenses" class="view"></section>
-    <section id="view-settings" class="view"></section>
-  </main>
+  <div id="toast-container" aria-live="polite"></div>
 
-  <script src="/app.js"></script>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>

@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from .. import crud, schemas
+from .. import crud, models, schemas
 from ..database import get_db
+from .deps import job_or_404
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -18,17 +19,11 @@ def create_job(job: schemas.JobCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/{job_id}", response_model=schemas.JobOut)
-def update_job(job_id: int, job: schemas.JobUpdate, db: Session = Depends(get_db)):
-    existing = crud.get_job(db, job_id)
-    if existing is None:
-        raise HTTPException(status_code=404, detail="Praca nie znaleziona")
+def update_job(job: schemas.JobUpdate, existing: models.Job = Depends(job_or_404), db: Session = Depends(get_db)):
     return crud.update_job(db, existing, job.model_dump(exclude_unset=True))
 
 
 @router.delete("/{job_id}")
-def delete_job(job_id: int, db: Session = Depends(get_db)):
-    existing = crud.get_job(db, job_id)
-    if existing is None:
-        raise HTTPException(status_code=404, detail="Praca nie znaleziona")
+def delete_job(existing: models.Job = Depends(job_or_404), db: Session = Depends(get_db)):
     crud.delete_job(db, existing)
     return {"ok": True}

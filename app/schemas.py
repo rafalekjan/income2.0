@@ -1,8 +1,16 @@
 from datetime import date
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from .models import JobType, PitMode
+
+Month = Annotated[int, Field(ge=1, le=12, description="Miesiąc 1-12")]
+
+
+class YearMonth(BaseModel):
+    year: int
+    month: Month
 
 
 class JobBase(BaseModel):
@@ -37,7 +45,7 @@ class JobOut(JobBase):
 class EntryUpsert(BaseModel):
     job_id: int
     year: int
-    month: int
+    month: Month
     hours: float | None = None
     hourly_rate: float | None = None
     net_revenue: float = 0.0
@@ -61,13 +69,13 @@ class EntryOut(BaseModel):
 class RatePropagate(BaseModel):
     job_id: int
     year: int
-    month: int
+    month: Month
     hourly_rate: float
 
 
 class B2BFeesUpsert(BaseModel):
     year: int
-    month: int
+    month: Month
     zus_amount: float = 0.0
     zus_paid: bool = False
     pit_amount: float = 0.0
@@ -122,7 +130,7 @@ class YearSettingsUpdate(BaseModel):
 
 class ExpenseCreate(BaseModel):
     year: int
-    month: int
+    month: Month
     name: str
     amount: float = 0.0
     paid: bool = False
@@ -151,9 +159,8 @@ class TransferCategoryCreate(BaseModel):
     name: str
 
 
-class CopyMonthRequest(BaseModel):
-    year: int
-    month: int
+class EndExpense(YearMonth):
+    name: str
 
 
 class JobYearBreakdown(BaseModel):

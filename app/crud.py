@@ -1,16 +1,70 @@
+from datetime import date
+from typing import TypeVar
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models
-from .calculations import DEFAULT_YEAR_SETTINGS
+from .calculations import DEFAULT_YEAR_SETTINGS, SETTINGS_FIELDS
 
+T = TypeVar("T")
+
+
+# ---------- Pomocnicze ----------
+
+def _assign(obj: T, data: dict) -> T:
+    # data pochodzi zwykle z model_dump(exclude_unset=True) - zawiera tylko
+    # pola faktycznie przesłane przez klienta, więc jawny null (np.
+    # wyczyszczenie daty zakończenia) też trzeba zapisać.
+    for key, value in data.items():
+        setattr(obj, key, value)
+    return obj
+
+
+def _commit(db: Session, obj: T) -> T:
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+def _create(db: Session, obj: T) -> T:
+    db.add(obj)
+    return _commit(db, obj)
+
+
+def _delete(db: Session, obj) -> None:
+    db.delete(obj)
+    db.commit()
+
+
+def month_bounds(year: int, month: int) -> tuple[date, date]:
+    """[pierwszy dzień miesiąca, pierwszy dzień kolejnego miesiąca)."""
+    start = date(year, month, 1)
+    end = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    return start, end
+
+
+def previous_month(year: int, month: int) -> tuple[int, int]:
+    return (year - 1, 12) if month == 1 else (year, month - 1)
+
+
+def _any_job_active_in_month(db: Session, year: int, month: int, *conditions) -> bool:
+    month_start, month_end = month_bounds(year, month)
+    stmt = select(models.Job.id).where(
+        models.Job.start_date < month_end,
+        models.Job.end_date.is_(None) | (models.Job.end_date >= month_start),
+        *conditions,
+    )
+    return db.scalars(stmt).first() is not None
+
+
+# ---------- Prace ----------
 
 def get_jobs(db: Session, include_ended: bool = True) -> list[models.Job]:
     stmt = select(models.Job).order_by(models.Job.start_date)
-    jobs = list(db.scalars(stmt))
     if not include_ended:
-        jobs = [j for j in jobs if j.end_date is None]
-    return jobs
+        stmt = stmt.where(models.Job.end_date.is_(None))
+    return list(db.scalars(stmt))
 
 
 def get_job(db: Session, job_id: int) -> models.Job | None:
@@ -18,28 +72,28 @@ def get_job(db: Session, job_id: int) -> models.Job | None:
 
 
 def create_job(db: Session, data: dict) -> models.Job:
-    job = models.Job(**data)
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    return job
+    return _create(db, models.Job(**data))
 
 
 def update_job(db: Session, job: models.Job, data: dict) -> models.Job:
-    # data pochodzi z JobUpdate.model_dump(exclude_unset=True) - zawiera
-    # tylko pola faktycznie przesłane przez klienta, więc jawny null (np.
-    # wyczyszczenie daty zakończenia albo stawki) trzeba też zapisać.
-    for key, value in data.items():
-        setattr(job, key, value)
-    db.commit()
-    db.refresh(job)
-    return job
+    return _commit(db, _assign(job, data))
 
 
 def delete_job(db: Session, job: models.Job) -> None:
-    db.delete(job)
-    db.commit()
+    _delete(db, job)
 
+
+def has_active_uop(db: Session, year: int, month: int) -> bool:
+    return _any_job_active_in_month(db, year, month, models.Job.type == models.JobType.UOP)
+
+
+def any_active_vat_payer(db: Session, year: int, month: int) -> bool:
+    return _any_job_active_in_month(
+        db, year, month, models.Job.type == models.JobType.B2B, models.Job.vat_payer.is_(True)
+    )
+
+
+# ---------- Wpisy miesięczne ----------
 
 def get_entries(db: Session, year: int | None = None, job_id: int | None = None) -> list[models.MonthlyEntry]:
     stmt = select(models.MonthlyEntry)
@@ -69,19 +123,12 @@ def upsert_entry(db: Session, data: dict) -> models.MonthlyEntry:
     )
     entry = db.scalars(stmt).first()
     if entry is None:
-        entry = models.MonthlyEntry(**data)
-        db.add(entry)
-    else:
-        for key, value in data.items():
-            setattr(entry, key, value)
-    db.commit()
-    db.refresh(entry)
-    return entry
+        return _create(db, models.MonthlyEntry(**data))
+    return _commit(db, _assign(entry, data))
 
 
 def delete_entry(db: Session, entry: models.MonthlyEntry) -> None:
-    db.delete(entry)
-    db.commit()
+    _delete(db, entry)
 
 
 def propagate_hourly_rate(db: Session, job_id: int, year: int, month: int, hourly_rate: float) -> int:
@@ -107,33 +154,6 @@ def propagate_hourly_rate(db: Session, job_id: int, year: int, month: int, hourl
     return len(future_entries)
 
 
-def get_b2b_fees_for_year(db: Session, year: int) -> list[models.MonthlyB2BFees]:
-    stmt = select(models.MonthlyB2BFees).where(models.MonthlyB2BFees.year == year).order_by(models.MonthlyB2BFees.month)
-    return list(db.scalars(stmt))
-
-
-def get_all_b2b_fees(db: Session) -> list[models.MonthlyB2BFees]:
-    stmt = select(models.MonthlyB2BFees)
-    return list(db.scalars(stmt))
-
-
-def get_b2b_fees(db: Session, year: int, month: int) -> models.MonthlyB2BFees | None:
-    return db.get(models.MonthlyB2BFees, {"year": year, "month": month})
-
-
-def upsert_b2b_fees(db: Session, data: dict) -> models.MonthlyB2BFees:
-    existing = db.get(models.MonthlyB2BFees, {"year": data["year"], "month": data["month"]})
-    if existing is None:
-        existing = models.MonthlyB2BFees(**data)
-        db.add(existing)
-    else:
-        for key, value in data.items():
-            setattr(existing, key, value)
-    db.commit()
-    db.refresh(existing)
-    return existing
-
-
 def total_invoiced_b2b_revenue(db: Session, year: int, month: int) -> float:
     stmt = (
         select(models.MonthlyEntry)
@@ -148,34 +168,29 @@ def total_invoiced_b2b_revenue(db: Session, year: int, month: int) -> float:
     return sum(e.net_revenue for e in db.scalars(stmt))
 
 
-def has_active_uop(db: Session, year: int, month: int) -> bool:
-    from datetime import date
+# ---------- Opłaty B2B ----------
 
-    month_start = date(year, month, 1)
-    month_end = date(year + (month // 12), (month % 12) + 1, 1)
-    stmt = select(models.Job).where(
-        models.Job.type == models.JobType.UOP,
-        models.Job.start_date < month_end,
-        (models.Job.end_date.is_(None)) | (models.Job.end_date >= month_start),
-    )
-    return db.scalars(stmt).first() is not None
+def get_b2b_fees_for_year(db: Session, year: int) -> list[models.MonthlyB2BFees]:
+    stmt = select(models.MonthlyB2BFees).where(models.MonthlyB2BFees.year == year).order_by(models.MonthlyB2BFees.month)
+    return list(db.scalars(stmt))
 
 
-def any_active_vat_payer(db: Session, year: int, month: int) -> bool:
-    from datetime import date
+def get_all_b2b_fees(db: Session) -> list[models.MonthlyB2BFees]:
+    return list(db.scalars(select(models.MonthlyB2BFees)))
 
-    month_start = date(year, month, 1)
-    month_end = date(year + (month // 12), (month % 12) + 1, 1)
-    stmt = select(models.Job).where(
-        models.Job.type == models.JobType.B2B,
-        models.Job.vat_payer.is_(True),
-        models.Job.start_date < month_end,
-        (models.Job.end_date.is_(None)) | (models.Job.end_date >= month_start),
-    )
-    return db.scalars(stmt).first() is not None
 
+def upsert_b2b_fees(db: Session, data: dict) -> models.MonthlyB2BFees:
+    existing = db.get(models.MonthlyB2BFees, {"year": data["year"], "month": data["month"]})
+    if existing is None:
+        return _create(db, models.MonthlyB2BFees(**data))
+    return _commit(db, _assign(existing, data))
+
+
+# ---------- Ustawienia roczne ----------
 
 def get_year_settings(db: Session, year: int) -> models.YearSettings:
+    """Ustawienia na dany rok; jeśli jeszcze nie istnieją, tworzy je jako kopię
+    najbliższego wcześniejszego roku (albo wartości domyślnych)."""
     settings = db.get(models.YearSettings, year)
     if settings is not None:
         return settings
@@ -187,39 +202,22 @@ def get_year_settings(db: Session, year: int) -> models.YearSettings:
     )
     previous = db.scalars(stmt).first()
     if previous is not None:
-        values = dict(
-            zus_spoleczny_monthly=previous.zus_spoleczny_monthly,
-            zus_spoleczny_with_uop_monthly=previous.zus_spoleczny_with_uop_monthly,
-            zus_zdrowotna_rate=previous.zus_zdrowotna_rate,
-            zus_zdrowotna_min=previous.zus_zdrowotna_min,
-            pit_mode=previous.pit_mode,
-            pit_rate=previous.pit_rate,
-            pit_fixed_amount=previous.pit_fixed_amount,
-            vat_rate=previous.vat_rate,
-        )
+        values = {field: getattr(previous, field) for field in SETTINGS_FIELDS}
     else:
         values = dict(DEFAULT_YEAR_SETTINGS)
 
-    settings = models.YearSettings(year=year, **values)
-    db.add(settings)
-    db.commit()
-    db.refresh(settings)
-    return settings
+    return _create(db, models.YearSettings(year=year, **values))
 
 
 def update_year_settings(db: Session, year: int, data: dict) -> models.YearSettings:
-    settings = get_year_settings(db, year)
-    for key, value in data.items():
-        setattr(settings, key, value)
-    db.commit()
-    db.refresh(settings)
-    return settings
+    return _commit(db, _assign(get_year_settings(db, year), data))
 
 
 def list_year_settings(db: Session) -> list[models.YearSettings]:
-    stmt = select(models.YearSettings).order_by(models.YearSettings.year)
-    return list(db.scalars(stmt))
+    return list(db.scalars(select(models.YearSettings).order_by(models.YearSettings.year)))
 
+
+# ---------- Wydatki ----------
 
 def get_expense_years(db: Session) -> list[int]:
     return sorted(set(db.scalars(select(models.Expense.year))))
@@ -246,8 +244,7 @@ def add_transfer_category(db: Session, name: str) -> None:
 def remove_transfer_category(db: Session, name: str) -> None:
     existing = db.get(models.ExpenseTransferCategory, name)
     if existing is not None:
-        db.delete(existing)
-        db.commit()
+        _delete(db, existing)
 
 
 def get_expenses(db: Session, year: int, month: int | None = None) -> list[models.Expense]:
@@ -263,43 +260,47 @@ def get_expense(db: Session, expense_id: int) -> models.Expense | None:
 
 
 def create_expense(db: Session, data: dict) -> models.Expense:
-    expense = models.Expense(**data)
-    db.add(expense)
-    db.commit()
-    db.refresh(expense)
-    return expense
+    return _create(db, models.Expense(**data))
 
 
 def update_expense(db: Session, expense: models.Expense, data: dict) -> models.Expense:
-    for key, value in data.items():
-        setattr(expense, key, value)
-    db.commit()
-    db.refresh(expense)
-    return expense
+    return _commit(db, _assign(expense, data))
 
 
 def delete_expense(db: Session, expense: models.Expense) -> None:
-    db.delete(expense)
+    _delete(db, expense)
+
+
+def end_expense_from_month(db: Session, year: int, month: int, name: str) -> int:
+    """Kończy pozycję `name` od podanego miesiąca: usuwa ten i wszystkie
+    kolejne miesiące w danym roku (wcześniejsze zostają). Odpowiednik daty
+    zakończenia dla pracy."""
+    stmt = select(models.Expense).where(
+        models.Expense.year == year,
+        models.Expense.month >= month,
+        models.Expense.name == name,
+    )
+    items = list(db.scalars(stmt))
+    for item in items:
+        db.delete(item)
     db.commit()
+    return len(items)
 
 
 def copy_expenses_from_previous_month(db: Session, year: int, month: int) -> list[models.Expense]:
-    """Kopiuje pozycje z poprzedniego miesiąca (kwoty, bez odznaczania
-    "zapłacone" - zawsze startuje jako niezapłacone) do wskazanego miesiąca.
+    """Kopiuje pozycje z poprzedniego miesiąca (kwoty; zawsze jako
+    niezapłacone) do wskazanego miesiąca.
 
     Pomija nazwy, które w docelowym miesiącu już istnieją - inaczej powstałyby
-    zduplikowane pozycje o tej samej nazwie w jednym miesiącu, co psuje widok
-    "jedna kolumna = jedna nazwa" w zakładce Wydatki."""
-    prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1)
-    source = get_expenses(db, prev_year, prev_month)
+    duplikaty, co psuje widok "jedna kolumna = jedna nazwa" w Wydatkach."""
+    source = get_expenses(db, *previous_month(year, month))
     existing_names = {e.name for e in get_expenses(db, year, month)}
-    created = []
-    for item in source:
-        if item.name in existing_names:
-            continue
-        expense = models.Expense(year=year, month=month, name=item.name, amount=item.amount, paid=False)
-        db.add(expense)
-        created.append(expense)
+    created = [
+        models.Expense(year=year, month=month, name=item.name, amount=item.amount, paid=False)
+        for item in source
+        if item.name not in existing_names
+    ]
+    db.add_all(created)
     db.commit()
     for expense in created:
         db.refresh(expense)

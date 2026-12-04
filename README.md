@@ -60,8 +60,13 @@ kontenera.
 - **Dashboard** — wykresy i podsumowania roczne/miesięczne ze wszystkich lat.
 
 Zapis w zakładkach Dochody i Wydatki jest automatyczny (po opuszczeniu pola /
-zaznaczeniu checkboxa) — potwierdzenie "Zapisano ✓" pojawia się jako
-powiadomienie na górze ekranu i znika samo po 3 sekundach.
+zaznaczeniu checkboxa) — potwierdzenie "Zapisano" pojawia się jako
+powiadomienie w prawym dolnym rogu i znika samo po 3 sekundach. Prace dodaje
+się i edytuje w oknie (przycisk "Dodaj pracę" / ołówek przy pracy).
+
+Interfejs ma jasny, ciemny i systemowy motyw (przełącznik na dole paska
+bocznego), a na telefonie nawigacja przenosi się na dolny pasek. Wykresy i
+szerokie tabele można powiększyć na cały ekran przyciskiem w rogu karty.
 
 ## Ważne założenia dot. wyliczeń
 
@@ -83,3 +88,17 @@ powiadomienie na górze ekranu i znika samo po 3 sekundach.
 - ZUS/PIT/VAT nie są przypisane do konkretnej pracy B2B — jeśli masz kilka
   umów B2B jednocześnie, wpisujesz jedną sumaryczną kwotę miesięcznie (tak jak
   dostajesz ją od księgowej).
+
+## Struktura kodu
+
+- `app/` — backend FastAPI + SQLAlchemy (SQLite):
+  - `models.py`, `schemas.py` — model danych i walidacja (miesiąc 1–12),
+  - `crud.py` — operacje na bazie,
+  - `calculations.py` — podpowiedzi ZUS/PIT/VAT,
+  - `reports.py` — agregacje dla Dashboardu (dochód, opłaty, wydatki),
+  - `routers/` — cienkie endpointy REST (`deps.py`: wspólne 404),
+  - `database.py` — połączenie i lekkie, idempotentne migracje.
+- `static/` — frontend bez kroku budowania (moduły ES):
+  - `js/main.js` — routing po `#hash`, motyw, inicjalizacja,
+  - `js/dashboard.js`, `js/entries.js`, `js/expenses.js`, `js/settings.js` — zakładki,
+  - `js/ui.js` (toasty, okna dialogowe, wybór roku, KPI), `js/utils.js`, `js/api.js`, `js/icons.js`.
