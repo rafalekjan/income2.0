@@ -71,6 +71,21 @@ export function jobOverlapsYear(job, year) {
   return startY <= year && year <= endY;
 }
 
+// Stawka z historii obowiązująca w danym miesiącu: ostatnia zmiana nie
+// późniejsza niż ten miesiąc; przed pierwszą zmianą - pierwsza stawka.
+export function effectiveRate(job, year, month) {
+  const rates = job.rates ?? [];
+  if (rates.length === 0) return job.default_hourly_rate ?? null;
+  const ym = year * 12 + (month - 1);
+  let found = rates[0].hourly_rate;
+  for (const r of rates) {
+    if (r.year * 12 + (r.month - 1) <= ym) found = r.hourly_rate;
+  }
+  return found;
+}
+
+export const fmtYM = (year, month) => `${String(month).padStart(2, "0")}.${year}`;
+
 export const tintClass = (idx) => `tint-${idx % 5}`;
 
 export const sum = (arr) => arr.reduce((a, b) => a + b, 0);

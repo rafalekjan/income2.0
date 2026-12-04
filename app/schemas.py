@@ -28,18 +28,37 @@ class JobCreate(JobBase):
 
 
 class JobUpdate(BaseModel):
+    # Stawka/h nie jest tu edytowalna - zmienia się ją przez historię stawek
+    # (/api/jobs/{id}/rates), żeby nie nadpisać faktycznych stawek z przeszłości.
     name: str | None = None
     type: JobType | None = None
-    default_hourly_rate: float | None = None
     fixed_monthly_net: float | None = None
     vat_payer: bool | None = None
     start_date: date | None = None
     end_date: date | None = None
 
 
+class JobRateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    year: int
+    month: int
+    hourly_rate: float
+
+
+class JobRateSet(YearMonth):
+    hourly_rate: float = Field(gt=0)
+
+
+class RateChangeResult(BaseModel):
+    updated: int
+    skipped_invoiced: int
+
+
 class JobOut(JobBase):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    rates: list[JobRateOut] = []
 
 
 class EntryUpsert(BaseModel):
@@ -64,13 +83,6 @@ class EntryOut(BaseModel):
     net_revenue: float
     invoiced: bool
     notes: str | None
-
-
-class RatePropagate(BaseModel):
-    job_id: int
-    year: int
-    month: Month
-    hourly_rate: float
 
 
 class B2BFeesUpsert(BaseModel):

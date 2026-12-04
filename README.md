@@ -21,8 +21,8 @@ kontenera.
   - UoP: kwota przelewu netto.
   - B2B: godziny + stawka/h (przychód netto liczony automatycznie, edytowalny)
     oraz checkbox **"Faktura wystawiona"** — dopiero zaznaczenie go liczy dany
-    miesiąc do sum i wykresów. Zmiana stawki/h nadpisuje ją automatycznie we
-    wszystkich kolejnych miesiącach tej pracy (wcześniejsze zostają bez zmian).
+    miesiąc do sum i wykresów. Stawka/h jest tu tylko do odczytu — pochodzi z
+    **historii stawek** pracy (patrz Ustawienia).
     Praca może też mieć **stałą kwotę netto miesięcznie** zamiast stawki
     godzinowej (np. umowy ryczałtowe) — wtedy godziny/stawka są nieaktywne,
     a przychód netto podpowiada się automatycznie tą kwotą.
@@ -49,7 +49,13 @@ kontenera.
   wygoda przy powtarzalnych rachunkach, każdą pozycję można potem dowolnie
   zmienić lub usunąć.
 - **Ustawienia** — tu też mieszczą się **Prace** (dodawanie/edycja/kończenie
-  prac UoP i B2B, dowolna liczba, w dowolnym momencie) oraz stawki/kwoty
+  prac UoP i B2B, dowolna liczba, w dowolnym momencie). Pod każdą pracą B2B
+  jest **historia stawek/h** ("od 07.2024: 140 zł → od 07.2025: 150 zł …") z
+  przyciskiem "Nowa stawka od miesiąca". Nowa (albo zmieniona/usunięta)
+  stawka przelicza wpisy od tego miesiąca do następnej zmiany stawki —
+  **poza miesiącami z zaznaczoną fakturą**, które zawsze trzymają faktyczną
+  stawkę. Przy pierwszym uruchomieniu historia jest jednorazowo odtwarzana z
+  istniejących wpisów (bez zmieniania ich). Dalej są stawki/kwoty
   używane do automatycznych wyliczeń ZUS/PIT/VAT, osobno na każdy rok (bo
   zmieniają się co roku), w tym:
   - ZUS społeczny osobno dla przypadku "bez UoP" i "przy zbiegu z UoP" (gdy w

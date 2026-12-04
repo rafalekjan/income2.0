@@ -24,13 +24,6 @@ def upsert_entry(entry: schemas.EntryUpsert, db: Session = Depends(get_db)):
     return crud.upsert_entry(db, entry.model_dump())
 
 
-@router.post("/propagate-rate")
-def propagate_rate(payload: schemas.RatePropagate, db: Session = Depends(get_db)):
-    ensure_job_exists(db, payload.job_id)
-    updated = crud.propagate_hourly_rate(db, payload.job_id, payload.year, payload.month, payload.hourly_rate)
-    return {"updated_months": updated}
-
-
 @router.delete("/{entry_id}")
 def delete_entry(existing: models.MonthlyEntry = Depends(entry_or_404), db: Session = Depends(get_db)):
     crud.delete_entry(db, existing)

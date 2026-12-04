@@ -795,3 +795,20 @@ dialog.modal[open] { animation: dialog-in .18s ease-out; }
   #toast-container { bottom: 84px; right: 12px; left: 12px; align-items: center; }
   .form-grid .span-2 { grid-column: auto; }
 }
+
+/* Historia stawek pod pracą (Ustawienia) */
+tr.rates-row td { padding-top: 0; background: transparent; white-space: normal; }
+tr.rates-row:hover td { background: transparent; }
+tr.has-rates td { border-bottom: 0; }
+.rates-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 2px 0 6px 12px; border-left: 2px solid var(--border); }
+.rates-line .field-label { margin-right: 4px; }
+.rate-chip { padding: 0 2px 0 0; background: var(--surface); }
+.rate-chip.current { border-color: var(--accent); background: var(--accent-soft); }
+.rate-chip .rate-edit { width: auto; height: 28px; padding: 0 6px 0 12px; border-radius: 999px; color: var(--text); font: inherit; gap: 4px; display: inline-flex; }
+.rate-chip .rate-edit:hover { background: transparent; color: var(--accent); }
+.rate-arrow { color: var(--border-strong); display: inline-flex; }
+.rate-arrow svg.icon { width: 14px; height: 14px; }
+input[type="month"] { height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+input[type="month"]:disabled { background: var(--surface-2); color: var(--muted); }
+.entries-table input.f-rate.readonly { background: transparent; border-color: transparent; color: var(--muted); cursor: default; }
+.entries-table input.f-rate.readonly:focus { box-shadow: none; }

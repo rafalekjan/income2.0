@@ -35,6 +35,28 @@ class Job(Base):
     entries: Mapped[list["MonthlyEntry"]] = relationship(
         back_populates="job", cascade="all, delete-orphan"
     )
+    rates: Mapped[list["JobRate"]] = relationship(
+        back_populates="job",
+        cascade="all, delete-orphan",
+        order_by="(JobRate.year, JobRate.month)",
+    )
+
+
+class JobRate(Base):
+    """Stawka godzinowa pracy obowiązująca OD danego miesiąca (do następnej
+    zmiany). Historia stawek - zamiast jednej "domyślnej" stawki nadpisywanej
+    przy każdej zmianie. Job.default_hourly_rate trzyma kopię najnowszej."""
+
+    __tablename__ = "job_rates"
+    __table_args__ = (UniqueConstraint("job_id", "year", "month", name="uq_job_rate_month"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    hourly_rate: Mapped[float] = mapped_column(Float)
+
+    job: Mapped["Job"] = relationship(back_populates="rates")
 
 
 class MonthlyEntry(Base):

@@ -3,7 +3,7 @@ import { icon } from "./icons.js";
 import { state } from "./state.js";
 import { bindYearNav, expandButton, failed, kpi, pageHead, saved, skeleton, toast, yearNavHtml } from "./ui.js";
 import {
-  MONTHS, MONTH_NUMBERS, currentYear, esc, evalCalcExpr, fmtMoney, jobOverlapsYear,
+  MONTHS, MONTH_NUMBERS, currentYear, effectiveRate, esc, evalCalcExpr, fmtMoney, jobOverlapsYear,
   monthActive, parseCalcInput, roundCell, sum, tintClass,
 } from "./utils.js";
 
@@ -127,11 +127,13 @@ function renderJobsTable() {
       const isFixed = job.fixed_monthly_net != null;
       const hoursRateDim = !active || isFixed ? "dim" : "";
       const netValue = roundCell(e.net_revenue || (active && isFixed ? job.fixed_monthly_net : "") || "");
-      const rateValue = roundCell(e.hourly_rate ?? (active && !isFixed ? job.default_hourly_rate : null));
+      // Stawka pochodzi z historii stawek pracy (Ustawienia). Zapisany wpis
+      // trzyma swoją faktyczną stawkę - np. zafakturowany ze starą stawką.
+      const rateValue = roundCell(e.hourly_rate ?? (active && !isFixed ? effectiveRate(job, year, month) : null));
 
       return `
         <td class="${t} group-start group-hours"><input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(e.hours)}" /></td>
-        <td class="${t} group-rate"><input type="text" inputmode="decimal" class="f-rate ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateValue}" /></td>
+        <td class="${t} group-rate"><input type="text" class="f-rate readonly ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateValue}" readonly tabindex="-1" title="Stawka z historii stawek — zmienisz ją w Ustawieniach, pod pracą" /></td>
         <td class="${t} group-net"><input type="text" inputmode="decimal" class="f-net ${dim}" ${data} id="net-${job.id}-${month}" value="${netValue}" /></td>
         <td class="${t} group-invoiced"><input type="checkbox" class="f-invoiced ${dim}" ${data} id="invoiced-${job.id}-${month}" ${e.invoiced ? "checked" : ""} title="Faktura wystawiona" /></td>`;
     }).join("");
@@ -154,7 +156,7 @@ function renderJobsTable() {
       </div>
       <details class="help"><summary>Wskazówki</summary>
         <p>W polach liczbowych możesz wpisać sumę, np. <code>1500+1600,5</code>.
-        Zmiana stawki/h nadpisuje ją automatycznie we wszystkich kolejnych miesiącach danej pracy (wcześniejsze zostają bez zmian).
+        Stawka/h pochodzi z historii stawek pracy — nową stawkę od wybranego miesiąca dodasz w <a href="#settings">Ustawieniach</a>, pod pracą.
         Wyszarzone pola to miesiące, w których praca nie była aktywna — wciąż można je edytować.</p>
       </details>
     </div>`;
@@ -312,7 +314,7 @@ function updateSummary() {
 }
 
 // ---------- Zapis ----------
-async function saveEntry(jobId, month, propagateRate = false) {
+async function saveEntry(jobId, month) {
   const year = view.year;
   const field = (name) => document.getElementById(`${name}-${jobId}-${month}`);
   const payload = { job_id: jobId, year, month, net_revenue: parseCalcInput(field("net")) || 0 };
@@ -326,14 +328,6 @@ async function saveEntry(jobId, month, propagateRate = false) {
     (view.byJob[jobId] ??= {})[month] = result;
     updateSummary();
     saved();
-
-    if (propagateRate && payload.hourly_rate) {
-      const res = await api.post("/api/entries/propagate-rate", { job_id: jobId, year, month, hourly_rate: payload.hourly_rate });
-      if (res.updated_months > 0) {
-        toast(`Stawka nadpisana w ${res.updated_months} kolejnych mies.`);
-        await loadYear();
-      }
-    }
   } catch {
     failed();
   }
@@ -382,7 +376,7 @@ export function init() {
   // Podgląd przychodu netto na bieżąco: godziny × stawka.
   root.addEventListener("input", (ev) => {
     const t = ev.target;
-    if (!t.matches(".f-hours, .f-rate")) return;
+    if (!t.matches(".f-hours")) return;
     const { job, month } = t.dataset;
     const hours = document.getElementById(`hours-${job}-${month}`);
     const rate = document.getElementById(`rate-${job}-${month}`);
@@ -392,8 +386,8 @@ export function init() {
 
   root.addEventListener("change", (ev) => {
     const t = ev.target;
-    if (t.matches(".f-hours, .f-rate, .f-net, .f-invoiced")) {
-      saveEntry(Number(t.dataset.job), Number(t.dataset.month), t.matches(".f-rate"));
+    if (t.matches(".f-hours, .f-net, .f-invoiced")) {
+      saveEntry(Number(t.dataset.job), Number(t.dataset.month));
       return;
     }
     const feeRow = t.closest("#entries-b2b-fees tr[data-month]");

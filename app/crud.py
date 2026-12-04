@@ -72,7 +72,14 @@ def get_job(db: Session, job_id: int) -> models.Job | None:
 
 
 def create_job(db: Session, data: dict) -> models.Job:
-    return _create(db, models.Job(**data))
+    job = models.Job(**data)
+    # Stawka podana przy tworzeniu pracy B2B to pierwsza pozycja historii -
+    # obowiązuje od miesiąca rozpoczęcia pracy.
+    if job.type == models.JobType.B2B and job.default_hourly_rate is not None:
+        job.rates.append(models.JobRate(
+            year=job.start_date.year, month=job.start_date.month, hourly_rate=job.default_hourly_rate,
+        ))
+    return _create(db, job)
 
 
 def update_job(db: Session, job: models.Job, data: dict) -> models.Job:
@@ -91,6 +98,93 @@ def any_active_vat_payer(db: Session, year: int, month: int) -> bool:
     return _any_job_active_in_month(
         db, year, month, models.Job.type == models.JobType.B2B, models.Job.vat_payer.is_(True)
     )
+
+
+# ---------- Historia stawek ----------
+
+def _ym(year: int, month: int) -> int:
+    return year * 12 + month - 1
+
+
+def _job_rates(db: Session, job_id: int) -> list[models.JobRate]:
+    stmt = (
+        select(models.JobRate)
+        .where(models.JobRate.job_id == job_id)
+        .order_by(models.JobRate.year, models.JobRate.month)
+    )
+    return list(db.scalars(stmt))
+
+
+def _apply_rate(db: Session, job_id: int, start: int, end: int | None, rate: float) -> dict:
+    """Ustawia stawkę we wpisach pracy z miesięcy [start, end) i przelicza
+    przychód netto (godziny × stawka). Wpisy ZAFAKTUROWANE zostają bez zmian -
+    trzymają faktyczną stawkę z faktury. Wpisy bez godzin i bez stawki (np.
+    sama kwota netto) też są pomijane."""
+    updated = skipped_invoiced = 0
+    for entry in db.scalars(select(models.MonthlyEntry).where(models.MonthlyEntry.job_id == job_id)):
+        ym = _ym(entry.year, entry.month)
+        if ym < start or (end is not None and ym >= end):
+            continue
+        if entry.hours is None and entry.hourly_rate is None:
+            continue
+        new_net = round(entry.hours * rate, 2) if entry.hours is not None else entry.net_revenue
+        if entry.hourly_rate == rate and entry.net_revenue == new_net:
+            continue
+        if entry.invoiced:
+            skipped_invoiced += 1
+            continue
+        entry.hourly_rate = rate
+        entry.net_revenue = new_net
+        updated += 1
+    return {"updated": updated, "skipped_invoiced": skipped_invoiced}
+
+
+def _sync_current_rate(db: Session, job: models.Job) -> None:
+    rates = _job_rates(db, job.id)
+    job.default_hourly_rate = rates[-1].hourly_rate if rates else None
+
+
+def set_job_rate(db: Session, job: models.Job, year: int, month: int, hourly_rate: float) -> dict:
+    """Dodaje (albo zmienia) stawkę obowiązującą od danego miesiąca i stosuje
+    ją do wpisów aż do następnej zmiany stawki."""
+    existing = db.scalars(select(models.JobRate).where(
+        models.JobRate.job_id == job.id, models.JobRate.year == year, models.JobRate.month == month,
+    )).first()
+    if existing is None:
+        db.add(models.JobRate(job_id=job.id, year=year, month=month, hourly_rate=hourly_rate))
+    else:
+        existing.hourly_rate = hourly_rate
+    db.flush()
+
+    start = _ym(year, month)
+    later = [_ym(r.year, r.month) for r in _job_rates(db, job.id) if _ym(r.year, r.month) > start]
+    result = _apply_rate(db, job.id, start, min(later) if later else None, hourly_rate)
+    _sync_current_rate(db, job)
+    db.commit()
+    return result
+
+
+def delete_job_rate(db: Session, job: models.Job, rate: models.JobRate) -> dict:
+    """Usuwa pozycję historii. Wpisy z jej okresu wracają do stawki
+    poprzedniej (jeśli taka jest - inaczej zostają bez zmian)."""
+    start = _ym(rate.year, rate.month)
+    others = [r for r in _job_rates(db, job.id) if r.id != rate.id]
+    previous = [r for r in others if _ym(r.year, r.month) < start]
+    later = [_ym(r.year, r.month) for r in others if _ym(r.year, r.month) > start]
+    db.delete(rate)
+    db.flush()
+
+    result = {"updated": 0, "skipped_invoiced": 0}
+    if previous:
+        result = _apply_rate(db, job.id, start, min(later) if later else None, previous[-1].hourly_rate)
+    _sync_current_rate(db, job)
+    db.commit()
+    return result
+
+
+def get_job_rate(db: Session, job_id: int, rate_id: int) -> models.JobRate | None:
+    rate = db.get(models.JobRate, rate_id)
+    return rate if rate is not None and rate.job_id == job_id else None
 
 
 # ---------- Wpisy miesięczne ----------
@@ -129,29 +223,6 @@ def upsert_entry(db: Session, data: dict) -> models.MonthlyEntry:
 
 def delete_entry(db: Session, entry: models.MonthlyEntry) -> None:
     _delete(db, entry)
-
-
-def propagate_hourly_rate(db: Session, job_id: int, year: int, month: int, hourly_rate: float) -> int:
-    """Nadpisuje stawkę/h (i przelicza przychód netto) we wszystkich ISTNIEJĄCYCH
-    wpisach danej pracy PO podanym miesiącu (wcześniejsze zostają bez zmian),
-    oraz ustawia nową stawkę domyślną dla przyszłych, jeszcze nieutworzonych wpisów."""
-    job = db.get(models.Job, job_id)
-    if job is not None:
-        job.default_hourly_rate = hourly_rate
-
-    stmt = select(models.MonthlyEntry).where(
-        models.MonthlyEntry.job_id == job_id,
-        (models.MonthlyEntry.year > year)
-        | ((models.MonthlyEntry.year == year) & (models.MonthlyEntry.month > month)),
-    )
-    future_entries = list(db.scalars(stmt))
-    for entry in future_entries:
-        entry.hourly_rate = hourly_rate
-        if entry.hours is not None:
-            entry.net_revenue = round(entry.hours * hourly_rate, 2)
-
-    db.commit()
-    return len(future_entries)
 
 
 def total_invoiced_b2b_revenue(db: Session, year: int, month: int) -> float:

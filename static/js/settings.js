@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { icon } from "./icons.js";
 import { state } from "./state.js";
 import { confirmDialog, failed, formDialog, pageHead, saved, skeleton, toast } from "./ui.js";
-import { currentYear, esc, fmtMoney, parseCalcInput, roundCell, todayISO } from "./utils.js";
+import { MONTHS, currentYear, esc, fmtMoney, fmtYM, parseCalcInput, roundCell, todayISO } from "./utils.js";
 
 const view = { year: currentYear() };
 const el = () => document.getElementById("view-settings");
@@ -31,7 +31,7 @@ async function renderJobs() {
   const b2b = (j, v) => (j.type === "B2B" ? v : '<span class="muted">—</span>');
 
   const rows = state.jobs.map((j) => `
-    <tr>
+    <tr class="${j.type === "B2B" ? "has-rates" : ""}">
       <td><b>${esc(j.name)}</b></td>
       <td><span class="badge ${j.type.toLowerCase()}">${j.type}</span></td>
       <td class="num">${b2b(j, j.default_hourly_rate != null ? `${roundCell(j.default_hourly_rate)} zł` : '<span class="muted">—</span>')}</td>
@@ -46,7 +46,7 @@ async function renderJobs() {
           <button type="button" class="btn sm danger-ghost" data-action="remove-job" data-id="${j.id}" title="Usuń">${icon("trash")}</button>
         </div>
       </td>
-    </tr>`).join("");
+    </tr>${j.type === "B2B" ? ratesRow(j) : ""}`).join("");
 
   container.innerHTML = `
     <div class="card">
@@ -63,6 +63,92 @@ async function renderJobs() {
     </div>`;
 }
 
+// Historia stawek pod pracą B2B: oś "od miesiąca → stawka" + nowa stawka.
+function ratesRow(j) {
+  const rates = j.rates ?? [];
+  const chips = rates.map((r, i) => {
+    const current = i === rates.length - 1;
+    return `<span class="chip rate-chip ${current ? "current" : ""}">
+      <button type="button" class="rate-edit" data-action="edit-rate" data-job="${j.id}" data-rate="${r.id}" title="Zmień kwotę">
+        <span class="muted">od ${fmtYM(r.year, r.month)}</span> <b>${roundCell(r.hourly_rate)} zł</b></button>
+      <button type="button" data-action="delete-rate" data-job="${j.id}" data-rate="${r.id}" title="Usuń tę zmianę stawki">${icon("x")}</button>
+    </span>`;
+  }).join(`<span class="rate-arrow">${icon("chevronRight")}</span>`);
+  return `
+    <tr class="rates-row"><td colspan="8">
+      <div class="rates-line">
+        <span class="field-label">Stawki/h</span>
+        ${chips || '<span class="muted">brak — dodaj pierwszą stawkę</span>'}
+        <button type="button" class="btn sm ghost" data-action="add-rate" data-job="${j.id}">${icon("plus")} Nowa stawka od miesiąca</button>
+      </div>
+    </td></tr>`;
+}
+
+const monthValue = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
+
+// Polska odmiana: 1 wpis, 2-4 wpisy (poza 12-14), reszta wpisów.
+function plural(n, one, few, many) {
+  const word = n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+  return `${n} ${word}`;
+}
+
+function describeResult(res) {
+  const parts = [`zaktualizowano ${plural(res.updated, "wpis", "wpisy", "wpisów")}`];
+  if (res.skipped_invoiced) parts.push(`pominięto ${res.skipped_invoiced} zafakturowanych (zostają ze swoją stawką)`);
+  return parts.join(", ");
+}
+
+function openRateForm(job, rate = null) {
+  const now = new Date();
+  const ym = rate ? monthValue(rate.year, rate.month) : monthValue(now.getFullYear(), now.getMonth() + 1);
+  return formDialog({
+    title: rate ? `Stawka od ${fmtYM(rate.year, rate.month)} — ${job.name}` : `Nowa stawka — ${job.name}`,
+    body: `
+      <div class="form-grid">
+        <div class="field"><label for="rate-month">Obowiązuje od miesiąca</label>
+          <input type="month" id="rate-month" required value="${ym}" ${rate ? "disabled" : ""} /></div>
+        <div class="field"><label for="rate-value">Stawka/h (zł)</label>
+          <input type="text" inputmode="decimal" id="rate-value" required value="${rate ? roundCell(rate.hourly_rate) : ""}" /></div>
+      </div>
+      <p class="hint">Stawka zmieni się we wpisach od tego miesiąca do następnej zmiany stawki (przychód netto = godziny × stawka).
+      <b>Miesiące z zaznaczoną fakturą zostają bez zmian</b> — trzymają faktyczną stawkę.</p>`,
+    submitText: "Zapisz stawkę",
+    onMount: (form) => form.querySelector("#rate-value").focus(),
+    onSubmit: async (form) => {
+      const [year, month] = form.querySelector("#rate-month").value.split("-").map(Number);
+      const hourly_rate = parseCalcInput(form.querySelector("#rate-value"));
+      if (!year || !month || !(hourly_rate > 0)) { failed("Podaj miesiąc i stawkę > 0"); return false; }
+      try {
+        const res = await api.post(`/api/jobs/${job.id}/rates`, { year, month, hourly_rate });
+        saved(`Stawka zapisana — ${describeResult(res)}`);
+        await renderJobs();
+        return true;
+      } catch {
+        failed();
+        return false;
+      }
+    },
+  });
+}
+
+async function deleteRate(job, rate) {
+  const ok = await confirmDialog({
+    title: "Usunąć zmianę stawki?",
+    message: `Stawka ${roundCell(rate.hourly_rate)} zł od ${MONTHS[rate.month - 1]} ${rate.year} zniknie z historii.\n`
+      + "Niezafakturowane wpisy z tego okresu wrócą do poprzedniej stawki (jeśli jest). Zafakturowane zostają bez zmian.",
+    confirmText: "Usuń",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const res = await api.del(`/api/jobs/${job.id}/rates/${rate.id}`);
+    toast(`Usunięto — ${describeResult(res)}`);
+    await renderJobs();
+  } catch {
+    failed("Błąd usuwania");
+  }
+}
+
 function jobFormBody(j) {
   return `
     <div class="form-grid">
@@ -74,12 +160,13 @@ function jobFormBody(j) {
         </select>
       </div>
       <div class="field b2b-only check"><input type="checkbox" id="job-vat-payer" ${j?.vat_payer ? "checked" : ""} /><label for="job-vat-payer">Płatnik VAT</label></div>
-      <div class="field b2b-only"><label for="job-rate">Domyślna stawka/h</label><input type="text" inputmode="decimal" id="job-rate" value="${roundCell(j?.default_hourly_rate)}" /></div>
+      ${j ? "" : `<div class="field b2b-only"><label for="job-rate">Stawka/h od rozpoczęcia</label><input type="text" inputmode="decimal" id="job-rate" /></div>`}
       <div class="field b2b-only"><label for="job-fixed-net">Stała kwota netto/mies.</label><input type="text" inputmode="decimal" id="job-fixed-net" placeholder="opcjonalnie" value="${roundCell(j?.fixed_monthly_net)}" /></div>
       <div class="field"><label for="job-start">Data rozpoczęcia</label><input type="date" id="job-start" required value="${j?.start_date ?? todayISO()}" /></div>
       <div class="field"><label for="job-end">Data zakończenia</label><input type="date" id="job-end" value="${j?.end_date ?? ""}" /></div>
     </div>
-    <p class="hint">Przy stałej kwocie miesięcznej godziny i stawka w Dochodach są nieaktywne, a przychód netto podpowiada się tą kwotą.</p>`;
+    <p class="hint">Przy stałej kwocie miesięcznej godziny i stawka w Dochodach są nieaktywne, a przychód netto podpowiada się tą kwotą.
+    ${j ? "Stawkę/h zmieniasz w historii stawek pod pracą (Nowa stawka od miesiąca)." : ""}</p>`;
 }
 
 function openJobForm(job = null) {
@@ -100,13 +187,13 @@ function openJobForm(job = null) {
       const payload = {
         name: q("job-name").value.trim(),
         type: q("job-type").value,
-        default_hourly_rate: isB2B ? parseCalcInput(q("job-rate")) || null : null,
         fixed_monthly_net: isB2B ? parseCalcInput(q("job-fixed-net")) || null : null,
         vat_payer: isB2B ? q("job-vat-payer").checked : false,
         start_date: q("job-start").value,
         end_date: q("job-end").value || null,
       };
       if (!payload.name || !payload.start_date) return false;
+      if (!job) payload.default_hourly_rate = isB2B ? parseCalcInput(q("job-rate")) || null : null;
       try {
         if (job) await api.put(`/api/jobs/${job.id}`, payload);
         else await api.post("/api/jobs", payload);
@@ -301,6 +388,16 @@ export function init() {
       case "edit-job": openJobForm(state.jobs.find((j) => j.id === id)); break;
       case "end-job": endJob(id); break;
       case "remove-job": removeJob(id); break;
+      case "add-rate":
+      case "edit-rate":
+      case "delete-rate": {
+        const job = state.jobs.find((j) => j.id === Number(btn.dataset.job));
+        const rate = job?.rates.find((r) => r.id === Number(btn.dataset.rate));
+        if (btn.dataset.action === "add-rate") openRateForm(job);
+        else if (btn.dataset.action === "edit-rate") openRateForm(job, rate);
+        else deleteRate(job, rate);
+        break;
+      }
       case "add-transfer": addTransfer(); break;
       case "remove-transfer": removeTransfer(btn.dataset.name); break;
       case "add-year": addYear(); break;

@@ -74,6 +74,40 @@ def _migrate_per_job_fees(conn: Connection) -> None:
         conn.exec_driver_sql(f"ALTER TABLE monthly_entries DROP COLUMN {col}")
 
 
+def _derive_job_rates(conn: Connection) -> None:
+    """Jednorazowo odtwarza historię stawek z istniejących danych - NIE zmienia
+    żadnych wpisów. Dla każdej pracy B2B: każda zmiana stawki we wpisach
+    (chronologicznie) to nowa pozycja historii; jeśli wpisy nie mają stawek,
+    a praca ma stawkę domyślną - jedna pozycja od miesiąca rozpoczęcia pracy.
+    Gdy stawka domyślna różni się od ostatniej ze wpisów (np. ustawiona na
+    przyszłość) - dochodzi pozycja od miesiąca po ostatnim wpisie."""
+    jobs = conn.exec_driver_sql(
+        "SELECT id, default_hourly_rate, start_date FROM jobs WHERE type = 'B2B'"
+    ).fetchall()
+    for job_id, default_rate, start_date in jobs:
+        rows = conn.exec_driver_sql(
+            "SELECT year, month, hourly_rate FROM monthly_entries WHERE job_id = ? ORDER BY year, month",
+            (job_id,),
+        ).fetchall()
+        changes: list[tuple[int, int, float]] = []
+        for year, month, rate in rows:
+            if rate is not None and (not changes or changes[-1][2] != rate):
+                changes.append((year, month, rate))
+        if default_rate is not None:
+            if not changes:
+                start_year, start_month = (int(x) for x in str(start_date).split("-")[:2])
+                changes.append((start_year, start_month, default_rate))
+            elif changes[-1][2] != default_rate:
+                last_year, last_month = rows[-1][0], rows[-1][1]
+                nxt = (last_year + 1, 1) if last_month == 12 else (last_year, last_month + 1)
+                changes.append((*nxt, default_rate))
+        for year, month, rate in changes:
+            conn.exec_driver_sql(
+                "INSERT OR IGNORE INTO job_rates (job_id, year, month, hourly_rate) VALUES (?, ?, ?, ?)",
+                (job_id, year, month, rate),
+            )
+
+
 def run_migrations():
     """Lekka, idempotentna migracja schematu (bez Alembica - projekt jednoosobowy,
     SQLite). Wywoływana po Base.metadata.create_all()."""
@@ -97,3 +131,9 @@ def run_migrations():
         # Wykluczanie z sum przeniesione na globalną listę nazw-przelewów
         # (ExpenseTransferCategory) - stara kolumna per wpis jest zbędna.
         _drop_column(conn, "expenses", _columns(conn, "expenses"), "excluded_from_total")
+
+        # Wersjonowane, jednorazowe kroki danych (PRAGMA user_version).
+        version = conn.exec_driver_sql("PRAGMA user_version").scalar()
+        if version < 1:
+            _derive_job_rates(conn)
+            conn.exec_driver_sql("PRAGMA user_version = 1")
