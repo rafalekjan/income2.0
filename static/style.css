@@ -46,6 +46,7 @@
   --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 8px 24px -12px rgba(15, 23, 42, .12);
   --shadow-lg: 0 24px 64px -16px rgba(15, 23, 42, .35);
   --sidebar-w: 232px;
+  --sidebar-mini: 70px;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -764,6 +765,47 @@ dialog.modal[open] { animation: dialog-in .18s ease-out; }
 .modal-body h2 { margin-bottom: 6px; }
 .modal-body p { margin: 0 0 14px; color: var(--text-2); white-space: pre-line; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px 20px; }
+
+/* ==========================================================================
+   Pasek boczny zwiniety do ikon (komputer z myszka)
+   Rozwija sie po najechaniu albo gdy fokus z klawiatury jest w srodku i wtedy
+   przykrywa tresc, zamiast ja przesuwac. Na ekranach dotykowych bez kursora
+   (tablet) zostaje pelny pasek, a na waskich - dolna belka (Responsive nizej).
+   ========================================================================== */
+@media (min-width: 901px) and (hover: hover) {
+  .app { padding-left: var(--sidebar-mini); }
+
+  .sidebar {
+    position: fixed;
+    left: 0;
+    z-index: 700;
+    width: var(--sidebar-mini);
+    overflow: hidden;
+    transition: width .18s ease, box-shadow .18s ease;
+  }
+  .sidebar:hover,
+  .sidebar:has(:focus-visible) {
+    width: var(--sidebar-w);
+    box-shadow: var(--shadow-lg);
+    transition-delay: .1s; /* przejazd kursorem obok nie rozwija paska */
+  }
+
+  /* Ikony w jednej osi: srodek zwinietego paska (70 / 2 = 35 px). */
+  .brand { padding-left: 5px; padding-right: 5px; }
+  .brand, .nav-link { white-space: nowrap; }
+
+  .brand-name,
+  .nav-label { opacity: 0; transition: opacity .12s ease; }
+  .sidebar:hover :is(.brand-name, .nav-label),
+  .sidebar:has(:focus-visible) :is(.brand-name, .nav-label) {
+    opacity: 1;
+    transition-delay: .16s;
+  }
+
+  /* Zwiniety: z przelacznika motywu widac tylko wybrany przycisk. */
+  .sidebar:not(:hover):not(:has(:focus-visible)) .theme-switch { grid-template-columns: 1fr; }
+  .sidebar:not(:hover):not(:has(:focus-visible)) .theme-switch button:not(.active) { display: none; }
+}
 
 /* ==========================================================================
    Responsive
