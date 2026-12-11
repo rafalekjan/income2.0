@@ -2,7 +2,7 @@ services:
   income2:
     build: .
     ports:
-      - "8010:8000"
+      - "2003:8000"
     volumes:
       - ./data:/data
     environment:

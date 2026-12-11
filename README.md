@@ -9,11 +9,14 @@ i kończonych — wraz z wyliczeniami wspólnych opłat B2B (ZUS, PIT, VAT).
 docker compose up --build -d
 ```
 
-Aplikacja będzie dostępna pod `http://localhost:8010` (port 8000 jest już zajęty
+Aplikacja będzie dostępna pod `http://localhost:2003` (port 8000 jest już zajęty
 przez projekt `trader_history` na tej maszynie — w razie potrzeby zmień
 mapowanie portu w `docker-compose.yml`). Dane trzymane są w pliku
 SQLite w katalogu `./data` (mapowanym jako wolumen), więc przetrwają restart
 kontenera.
+
+Na NAS-ie: **http://dochody.local** w sieci domowej, **http://pieknynas:2003**
+przez Tailscale, czyli z dowolnej sieci.
 
 ## Moduły
 
