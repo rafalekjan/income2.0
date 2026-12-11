@@ -15,8 +15,8 @@ mapowanie portu w `docker-compose.yml`). Dane trzymane są w pliku
 SQLite w katalogu `./data` (mapowanym jako wolumen), więc przetrwają restart
 kontenera.
 
-Na NAS-ie: **http://dochody.local** w sieci domowej, **http://pieknynas:2003**
-przez Tailscale, czyli z dowolnej sieci.
+Na NAS-ie: **http://dochody.nas** z dowolnej sieci — wymaga włączonego Tailscale'a, także w domu.
+Bezpośrednio, bez nazwy: **http://pieknynas:2003**.
 
 ## Moduły
 
