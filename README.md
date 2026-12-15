@@ -55,10 +55,12 @@ przez Tailscale, czyli z dowolnej sieci.
   prac UoP i B2B, dowolna liczba, w dowolnym momencie). W tabeli prac widać tylko aktualną
   stawkę/h; pełna **historia stawek** jest w oknie edycji pracy ("od
   01.07.2024: 140 zł, od 01.07.2025: 150 zł …", przycisk "Nowa stawka od
-  dnia"). Zmiana od 1. dnia działa od tego miesiąca; zmiana **w trakcie
-  miesiąca** zostawia ten miesiąc ze starą stawką i podświetla go w Dochodach
-  na czerwono, dopóki nie poprawisz ręcznie kwoty netto (nowa stawka pełna od
-  kolejnego miesiąca). Nowa/zmieniona/usunięta stawka przelicza wpisy do
+  dnia"). Zmiana od 1. dnia działa od tego miesiąca; przy zmianie **w trakcie
+  miesiąca** Dochody pokazują w tym miesiącu stawkę jako „stara/nowa” (np.
+  135/140) i dwa pola godzin — przed zmianą i od dnia zmiany; kwota netto to
+  suma obu części. Dopóki nie wpiszesz godzin po zmianie (albo nie poprawisz
+  ręcznie kwoty netto), miesiąc świeci się na czerwono. Nowa stawka jest pełna
+  od kolejnego miesiąca. Nowa/zmieniona/usunięta stawka przelicza wpisy do
   następnej zmiany — **poza miesiącami z zaznaczoną fakturą**, które zawsze
   trzymają faktyczną stawkę. Przy pierwszym uruchomieniu historia jest
   jednorazowo odtwarzana z istniejących wpisów (bez zmieniania ich). Dalej są stawki/kwoty

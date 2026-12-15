@@ -68,6 +68,7 @@ class EntryUpsert(BaseModel):
     year: int
     month: Month
     hours: float | None = None
+    hours_after: float | None = None
     hourly_rate: float | None = None
     net_revenue: float = 0.0
     invoiced: bool = False
@@ -81,6 +82,7 @@ class EntryOut(BaseModel):
     year: int
     month: int
     hours: float | None
+    hours_after: float | None = None
     hourly_rate: float | None
     net_revenue: float
     invoiced: bool

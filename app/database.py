@@ -114,6 +114,8 @@ def run_migrations():
     with engine.begin() as conn:
         entry_cols = _columns(conn, "monthly_entries")
         _add_column(conn, "monthly_entries", entry_cols, "invoiced", "BOOLEAN NOT NULL DEFAULT 1")
+        # Godziny po zmianie stawki w trakcie miesiąca (część `hours` liczona nową stawką).
+        _add_column(conn, "monthly_entries", entry_cols, "hours_after", "REAL")
         if "zus_amount" in entry_cols:
             _migrate_per_job_fees(conn)
 

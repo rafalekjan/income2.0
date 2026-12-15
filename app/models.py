@@ -75,6 +75,9 @@ class MonthlyEntry(Base):
     month: Mapped[int] = mapped_column(Integer)
 
     hours: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Miesiąc ze zmianą stawki w trakcie: ile z `hours` przypada po zmianie
+    # (nowa stawka). `hours` to zawsze suma godzin w miesiącu.
+    hours_after: Mapped[float | None] = mapped_column(Float, nullable=True)
     hourly_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     net_revenue: Mapped[float] = mapped_column(Float, default=0.0)
     invoiced: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -541,6 +541,8 @@ th.group-title { color: var(--text); font-size: 12.5px; text-transform: none; le
 
 /* Wpisy miesięczne */
 .entries-table .group-hours input { width: 58px; }
+.entries-table .group-hours .hours-split { display: flex; gap: 4px; }
+.entries-table .group-hours .hours-split input { width: 50px; }
 .entries-table .group-rate input { width: 66px; }
 .entries-table .group-rate input.rate-split { width: 84px; }
 .entries-table .group-net input { width: 100px; }

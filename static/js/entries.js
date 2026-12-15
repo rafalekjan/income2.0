@@ -141,9 +141,24 @@ function renderJobsTable() {
       const reviewCls = review ? "needs-review" : "";
       const reviewTitle = review ? ` title="${esc(review)}"` : "";
 
+      // W miesiącu zmiany stawki godziny wpisuje się w dwóch polach: przed
+      // zmianą (stara stawka) i od dnia zmiany (nowa). Zapis: hours = suma,
+      // hours_after = część po zmianie.
+      let hoursCell = `<input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(e.hours)}" />`;
+      if (tr) {
+        const after = e.hours_after;
+        const before = e.hours != null ? e.hours - (after ?? 0) : null;
+        const lastBefore = fmtDate(year, month, tr.day - 1).slice(0, 5);
+        const fromDay = fmtDate(year, month, tr.day).slice(0, 5);
+        hoursCell = `<div class="hours-split">
+          <input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(before)}" title="Godziny do ${lastBefore} (stawka ${roundCell(tr.oldRate)} zł/h)" placeholder="do ${lastBefore}" />
+          <input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours2-${job.id}-${month}" value="${roundCell(after)}" title="Godziny od ${fromDay} (stawka ${roundCell(tr.newRate)} zł/h)" placeholder="od ${fromDay}" />
+        </div>`;
+      }
+
       return `
-        <td class="${t} group-start group-hours"><input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(e.hours)}" /></td>
-        <td class="${t} group-rate ${reviewCls}"${reviewTitle}><input type="text" class="f-rate readonly ${tr ? "rate-split" : ""} ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateDisplay}" data-rate="${rateValue}" readonly tabindex="-1" ${review ? "" : `title="${esc(rateTitle)}"`} /></td>
+        <td class="${t} group-start group-hours">${hoursCell}</td>
+        <td class="${t} group-rate ${reviewCls}"${reviewTitle}><input type="text" class="f-rate readonly ${tr ? "rate-split" : ""} ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateDisplay}" data-rate="${rateValue}" data-rate-new="${tr ? tr.newRate : ""}" readonly tabindex="-1" ${review ? "" : `title="${esc(rateTitle)}"`} /></td>
         <td class="${t} group-net ${reviewCls}"${reviewTitle}><input type="text" inputmode="decimal" class="f-net ${dim}" ${data} id="net-${job.id}-${month}" value="${netValue}" /></td>
         <td class="${t} group-invoiced"><input type="checkbox" class="f-invoiced ${dim}" ${data} id="invoiced-${job.id}-${month}" ${e.invoiced ? "checked" : ""} title="Faktura wystawiona" /></td>`;
     }).join("");
@@ -166,7 +181,7 @@ function renderJobsTable() {
       </div>
       <details class="help"><summary>Wskazówki</summary>
         <p>W polach liczbowych możesz wpisać sumę, np. <code>1500+1600,5</code>.
-        Stawka/h pochodzi z historii stawek pracy — nową stawkę od wybranego miesiąca dodasz w <a href="#settings">Ustawieniach</a>, pod pracą.
+        Stawka/h pochodzi z historii stawek pracy — nową stawkę od wybranego dnia dodasz w <a href="#settings">Ustawieniach</a>, pod pracą. W miesiącu, w którym stawka zmienia się w trakcie, są dwa pola godzin: przed zmianą i od dnia zmiany — kwota netto sumuje obie części.
         Wyszarzone pola to miesiące, w których praca nie była aktywna — wciąż można je edytować.</p>
       </details>
     </div>`;
@@ -177,20 +192,21 @@ function renderJobsTable() {
   }
 }
 
-// Miesiąc, w którym stawka zmienia się w trakcie: liczony starą stawką i
-// podświetlony, dopóki kwota netto nie zostanie poprawiona ręcznie (tzn.
-// różni się od godzin × stara i godzin × nowa stawka).
+// Miesiąc, w którym stawka zmienia się w trakcie: podświetlony, dopóki nie
+// wpiszesz godzin po zmianie (drugie pole) albo nie poprawisz ręcznie kwoty
+// netto (tzn. różni się od godzin × stara i godzin × nowa stawka).
 function reviewInfo(job, month, entry) {
   if (!isB2B(job) || job.fixed_monthly_net != null) return null;
   const tr = rateTransition(job, view.year, month);
   if (!tr) return null;
+  if (entry?.hours_after != null) return null;
   if (entry?.hours) {
     const net = entry.net_revenue;
     const asIs = [tr.oldRate, tr.newRate].some((r) => Math.abs(entry.hours * r - net) < 0.01);
     if (!asIs) return null;
   }
   return `Zmiana stawki od ${fmtDate(view.year, month, tr.day)}: ${roundCell(tr.oldRate)} → ${roundCell(tr.newRate)} zł/h. `
-    + "Miesiąc liczony starą stawką — sprawdź godziny po zmianie i popraw kwotę netto.";
+    + "Wpisz godziny przed zmianą w pierwszym polu, a od dnia zmiany w drugim — kwota netto zsumuje obie części.";
 }
 
 function refreshReview(jobId, month) {
@@ -357,6 +373,13 @@ async function saveEntry(jobId, month) {
   const payload = { job_id: jobId, year, month, net_revenue: parseCalcInput(field("net")) || 0 };
   if (isB2B(jobById(jobId))) {
     payload.hours = parseCalcInput(field("hours")) || null;
+    const afterField = field("hours2");
+    if (afterField) {
+      // Miesiąc zmiany stawki: hours = suma obu pól, hours_after = część po zmianie.
+      const after = afterField.value.trim() === "" ? null : parseCalcInput(afterField) || 0;
+      payload.hours = (payload.hours || 0) + (after || 0) || null;
+      payload.hours_after = after;
+    }
     payload.hourly_rate = Number(field("rate").dataset.rate) || null;
     payload.invoiced = field("invoiced").checked;
   }
@@ -411,15 +434,20 @@ async function recalcFeeRow(month) {
 export function init() {
   const root = el();
 
-  // Podgląd przychodu netto na bieżąco: godziny × stawka.
+  // Podgląd przychodu netto na bieżąco: godziny × stawka, a w miesiącu zmiany
+  // stawki suma obu części (przed × stara + od dnia zmiany × nowa).
   root.addEventListener("input", (ev) => {
     const t = ev.target;
     if (!t.matches(".f-hours")) return;
     const { job, month } = t.dataset;
     const hours = document.getElementById(`hours-${job}-${month}`);
+    const hours2 = document.getElementById(`hours2-${job}-${month}`);
     const rate = document.getElementById(`rate-${job}-${month}`);
     const net = document.getElementById(`net-${job}-${month}`);
-    if (hours && rate && net) net.value = (evalCalcExpr(hours.value) || 0) * (Number(rate.dataset.rate) || 0) || "";
+    if (!hours || !rate || !net) return;
+    let value = (evalCalcExpr(hours.value) || 0) * (Number(rate.dataset.rate) || 0);
+    if (hours2) value += (evalCalcExpr(hours2.value) || 0) * (Number(rate.dataset.rateNew) || 0);
+    net.value = Math.round(value * 100) / 100 || "";
   });
 
   root.addEventListener("change", (ev) => {
