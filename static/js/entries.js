@@ -130,13 +130,20 @@ function renderJobsTable() {
       // Stawka pochodzi z historii stawek pracy (Ustawienia). Zapisany wpis
       // trzyma swoją faktyczną stawkę - np. zafakturowany ze starą stawką.
       const rateValue = roundCell(e.hourly_rate ?? (active && !isFixed ? effectiveRate(job, year, month) : null));
+      // Zmiana stawki w trakcie miesiąca: pokazujemy "stara/nowa" (np. 135/140),
+      // a liczba do zapisu i wyliczeń siedzi w data-rate.
+      const tr = active && !isFixed ? rateTransition(job, year, month) : null;
+      const rateDisplay = tr ? `${roundCell(rateValue || tr.oldRate)}/${roundCell(tr.newRate)}` : rateValue;
+      const rateTitle = tr
+        ? `Zmiana stawki od ${fmtDate(year, month, tr.day)}: ${roundCell(tr.oldRate)} → ${roundCell(tr.newRate)} zł/h`
+        : "Stawka z historii stawek — zmienisz ją w Ustawieniach (edycja pracy)";
       const review = reviewInfo(job, month, stored);
       const reviewCls = review ? "needs-review" : "";
       const reviewTitle = review ? ` title="${esc(review)}"` : "";
 
       return `
         <td class="${t} group-start group-hours"><input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(e.hours)}" /></td>
-        <td class="${t} group-rate ${reviewCls}"${reviewTitle}><input type="text" class="f-rate readonly ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateValue}" readonly tabindex="-1" ${review ? "" : 'title="Stawka z historii stawek — zmienisz ją w Ustawieniach (edycja pracy)"'} /></td>
+        <td class="${t} group-rate ${reviewCls}"${reviewTitle}><input type="text" class="f-rate readonly ${tr ? "rate-split" : ""} ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateDisplay}" data-rate="${rateValue}" readonly tabindex="-1" ${review ? "" : `title="${esc(rateTitle)}"`} /></td>
         <td class="${t} group-net ${reviewCls}"${reviewTitle}><input type="text" inputmode="decimal" class="f-net ${dim}" ${data} id="net-${job.id}-${month}" value="${netValue}" /></td>
         <td class="${t} group-invoiced"><input type="checkbox" class="f-invoiced ${dim}" ${data} id="invoiced-${job.id}-${month}" ${e.invoiced ? "checked" : ""} title="Faktura wystawiona" /></td>`;
     }).join("");
@@ -350,7 +357,7 @@ async function saveEntry(jobId, month) {
   const payload = { job_id: jobId, year, month, net_revenue: parseCalcInput(field("net")) || 0 };
   if (isB2B(jobById(jobId))) {
     payload.hours = parseCalcInput(field("hours")) || null;
-    payload.hourly_rate = parseCalcInput(field("rate")) || null;
+    payload.hourly_rate = Number(field("rate").dataset.rate) || null;
     payload.invoiced = field("invoiced").checked;
   }
   try {
@@ -412,7 +419,7 @@ export function init() {
     const hours = document.getElementById(`hours-${job}-${month}`);
     const rate = document.getElementById(`rate-${job}-${month}`);
     const net = document.getElementById(`net-${job}-${month}`);
-    if (hours && rate && net) net.value = (evalCalcExpr(hours.value) || 0) * (evalCalcExpr(rate.value) || 0) || "";
+    if (hours && rate && net) net.value = (evalCalcExpr(hours.value) || 0) * (Number(rate.dataset.rate) || 0) || "";
   });
 
   root.addEventListener("change", (ev) => {
