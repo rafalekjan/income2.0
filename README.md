@@ -47,6 +47,10 @@ przez Tailscale, czyli z dowolnej sieci.
     „Zwroty kosztów” w Ustawieniach ma w Dochodach kolumnę „Zwrot”. Kwota
     wchodzi do VAT należnego (i podpowiedzi VAT), ale nie do przychodu, PIT,
     ZUS ani dochodu — to tylko oddane wydatki. Netto zostaje = godziny × stawka.
+  - **Telefon** (ekran do 640 px): tabele Dochodów, opłat B2B i Wydatków
+    pokazują jeden miesiąc naraz (przełącznik ‹ miesiąc ›), a kolumny
+    układają się w listę „etykieta: pole”; prace nieaktywne w tym miesiącu są
+    ukryte. Wszystko siedzi w media query — na komputerze nic się nie zmienia.
   - Każda praca ma w tabeli Wpisów własny kolor tła i pionową kreskę
     oddzielającą jej kolumny, żeby pola różnych pracodawców się nie zlewały.
   - Pola dla miesięcy, w których dana praca nie była aktywna, są wyszarzone

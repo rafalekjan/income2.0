@@ -860,3 +860,58 @@ input[type="month"]:disabled { background: var(--surface-2); color: var(--muted)
 .years-table tbody tr { cursor: pointer; }
 .years-table tr.selected td { background: var(--accent-soft); font-weight: 600; }
 .segmented button { white-space: nowrap; }
+
+/* ==========================================================================
+   Telefon (<= 640 px): tabele miesięczne jako jeden miesiąc (ui.js mobileGrid).
+   Wszystko tylko w tym media query - komputer i tablet bez zmian.
+   ========================================================================== */
+.m-month { display: none; }
+@media (max-width: 640px) {
+  .content { padding: 14px 12px 96px; }
+  .card { padding: 14px; }
+  .card-head { flex-wrap: wrap; gap: 10px; }
+  [data-action="expand-card"] { display: none; }
+
+  .m-month {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 4px 0 8px; padding: 6px; border-radius: var(--radius-sm); background: var(--surface-2);
+  }
+  .m-month .btn { width: 44px; height: 40px; padding: 0; font-size: 20px; justify-content: center; }
+  .m-month-label { font-weight: 600; font-size: 15px; }
+
+  .table-scroll:has(> table.m-grid) { margin: 0; padding: 0; overflow: visible; }
+  table.m-grid, table.m-grid tbody { display: block; width: 100%; min-width: 0; }
+  table.m-grid thead { display: none; }
+  table.m-grid tbody tr { display: none; }
+  table.m-grid tbody tr.m-sel { display: block; }
+  table.m-grid td {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px;
+    position: static; padding: 7px 2px; border: 0; border-bottom: 1px solid var(--border);
+    background: transparent !important; box-shadow: none; text-align: left; white-space: normal;
+  }
+  table.m-grid td.month-col, table.m-grid td:empty { display: none; }
+  table.m-grid td::after { content: attr(data-label); grid-column: 1; grid-row: 1; color: var(--muted); font-size: 13.5px; }
+  table.m-grid td > * { grid-column: 2; grid-row: 1; }
+  table.m-grid td[data-group]::before {
+    content: attr(data-group); grid-column: 1 / -1; grid-row: 1;
+    font-weight: 700; font-size: 14.5px; color: var(--text); margin: 12px 0 6px;
+  }
+  table.m-grid td[data-group]::after, table.m-grid td[data-group] > * { grid-row: 2; }
+  table.m-grid td.needs-review { box-shadow: inset 3px 0 0 var(--danger); padding-left: 8px; }
+
+  /* Pola większe pod palec; 16 px nie każe iOS-owi powiększać strony. */
+  table.m-grid input[type="text"] { width: 150px !important; height: 40px; font-size: 16px; }
+  table.m-grid .hours-split input[type="text"] { width: 71px !important; }
+  table.m-grid input[type="checkbox"] { width: 22px; height: 22px; }
+  table.m-grid .expense-cell { display: flex; align-items: center; gap: 10px; }
+  table.m-grid .expense-cell-del { opacity: 1; position: static; }
+}
+@media (max-width: 640px) {
+  table.m-grid td { justify-items: end; }
+  table.m-grid td::after, table.m-grid td[data-group]::before { justify-self: start; }
+  /* Praca nieaktywna w tym miesiącu - na telefonie w ogóle jej nie pokazuj. */
+  table.m-grid td:has(.dim) { display: none; }
+}
+@media (max-width: 640px) {
+  table.m-grid .expense-cell input[type="text"] { width: 112px !important; }
+}

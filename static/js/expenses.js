@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { icon } from "./icons.js";
 import { state } from "./state.js";
 import {
-  bindYearNav, confirmDialog, expandButton, failed, kpi, pageHead, promptDialog, saved, skeleton, toast, yearNavHtml,
+  bindYearNav, confirmDialog, expandButton, failed, kpi, mobileGrid, pageHead, promptDialog, saved, skeleton, toast, yearNavHtml,
 } from "./ui.js";
 import { MONTHS, MONTH_NUMBERS, currentYear, esc, fmtMoney, parseCalcInput, roundCell, sum, tintClass } from "./utils.js";
 
@@ -132,6 +132,7 @@ function renderGrid() {
         Nazwy z przerywanym podkreśleniem to przelewy między własnymi kontami (wyłączone z sum) — lista w Ustawieniach.</p>
       </details>
     </div>`;
+  mobileGrid(container.querySelector("table"));
 }
 
 function updateSummary() {

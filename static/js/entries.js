@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { icon } from "./icons.js";
 import { state } from "./state.js";
-import { bindYearNav, expandButton, failed, kpi, pageHead, saved, skeleton, toast, yearNavHtml } from "./ui.js";
+import { bindYearNav, expandButton, failed, kpi, mobileGrid, pageHead, saved, skeleton, toast, yearNavHtml } from "./ui.js";
 import {
   MONTHS, MONTH_NUMBERS, currentYear, effectiveRate, esc, fmtDate, rateTransition, evalCalcExpr, fmtMoney, jobOverlapsYear,
   monthActive, parseCalcInput, roundCell, sum, tintClass, workingHours,
@@ -189,6 +189,7 @@ function renderJobsTable() {
         Wyszarzone pola to miesiące, w których praca nie była aktywna — wciąż można je edytować.</p>
       </details>
     </div>`;
+  mobileGrid(container.querySelector("table"));
 
   if (toClear.length > 0) {
     toast(`Wyczyszczono ${toClear.length} nieaktywnych wpisów`);
@@ -202,7 +203,7 @@ function normCell(year, month) {
   const sat = saturdayHolidays.length
     ? ` title="${saturdayHolidays.map((d) => `${fmtDate(year, month, d).slice(0, 5)} — święto w sobotę`).join(", ")}: −${8 * saturdayHolidays.length} h"`
     : "";
-  return `<td class="norm-col num"${sat}>${hours} h${saturdayHolidays.length ? '<span class="norm-star">*</span>' : ""}</td>`;
+  return `<td class="norm-col num"${sat}><span>${hours} h${saturdayHolidays.length ? '<span class="norm-star">*</span>' : ""}</span></td>`;
 }
 
 // Miesiąc, w którym stawka zmienia się w trakcie: podświetlony, dopóki nie
@@ -296,6 +297,7 @@ function renderFeesTable() {
         Niezapłacone kwoty są podświetlone na czerwono.</p>
       </details>
     </div>`;
+  mobileGrid(container.querySelector("table"));
 
   if (toClear.length > 0) {
     toast(`Wyczyszczono ${toClear.length} nieaktywnych opłat B2B`);
