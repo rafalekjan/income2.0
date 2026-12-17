@@ -943,3 +943,44 @@ input[type="month"]:disabled { background: var(--surface-2); color: var(--muted)
   table.dash-years :is(th, td) { padding: 6px 4px; font-size: 12px; letter-spacing: -.01em; }
   table.dash-years th { font-size: 10.5px; }
 }
+
+/* Telefon: kompaktowe Wydatki (komputer bez zmian). */
+@media (max-width: 640px) {
+  #view-expenses .page-head .sub,
+  #view-expenses .card-head .hint { display: none; }
+  #view-expenses .page-head { margin-bottom: 10px; }
+  #view-expenses .kpis { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  #view-expenses .kpi { padding: 10px 12px; gap: 3px; }
+  #view-expenses .kpi.hero { grid-column: 1 / -1; }
+  #view-expenses .kpi-icon { display: none; }
+  #view-expenses .kpi-label { font-size: 11.5px; }
+  #view-expenses .kpi-value { font-size: 17px; }
+  #view-expenses .kpi.hero .kpi-value { font-size: 22px; }
+  #view-expenses .kpi-sub { font-size: 11px; }
+  #view-expenses .card { margin-bottom: 12px; }
+  #view-expenses .card-head { margin-bottom: 8px; }
+  #view-expenses .card-head h2 { font-size: 15px; }
+
+  /* Pasek: „Uzupełnij [miesiąc] [z poprz.]” i „+ Pozycja” w jednym rzędzie. */
+  #view-expenses .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+  #view-expenses .inline-form { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+  #view-expenses .inline-form > .muted { display: none; }
+  #view-expenses .inline-form select { height: 34px; flex: 1; min-width: 0; font-size: 14px; }
+  #view-expenses .card-actions .btn { height: 34px; padding: 0 10px; font-size: 13px; }
+
+  /* Wiersze pozycji ciaśniej. */
+  #view-expenses table.m-grid td { padding: 3px 2px; }
+  #view-expenses table.m-grid td::after { font-size: 13px; line-height: 1.2; }
+  #view-expenses table.m-grid .expense-cell input[type="text"] { height: 34px; }
+  #view-expenses table.m-grid .expense-cell { gap: 8px; }
+  #view-expenses .m-month { margin: 0 0 4px; padding: 4px; }
+  #view-expenses .m-month .btn { height: 34px; width: 40px; }
+
+  /* Podsumowanie miesięczne: niższe wiersze. */
+  #view-expenses .summary-table td { padding: 4px 4px; font-size: 13px; }
+}
+@media (max-width: 640px) {
+  #view-expenses .card-actions { flex-wrap: nowrap; }
+  #view-expenses .inline-form select { display: none; }
+  #view-expenses .inline-form .btn { flex: 1; justify-content: center; white-space: nowrap; }
+}

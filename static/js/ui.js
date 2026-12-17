@@ -222,6 +222,10 @@ function applyMobileMonth() {
     tr.classList.toggle("m-sel", Number(tr.dataset.m) === mobileMonth);
   });
   document.querySelectorAll(".m-month-label").forEach((s) => { s.textContent = MONTH_NAMES[mobileMonth - 1]; });
+  // Tylko na telefonie: widoki mogą zsynchronizować swoje wybory miesiąca.
+  if (matchMedia("(max-width: 640px)").matches) {
+    document.dispatchEvent(new CustomEvent("mobile-month", { detail: mobileMonth }));
+  }
 }
 
 export function mobileGrid(table) {

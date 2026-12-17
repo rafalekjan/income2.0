@@ -238,6 +238,12 @@ async function copyMonth(month) {
 export function init() {
   const root = el();
 
+  // Telefon: „z poprzedniego miesiąca” uzupełnia miesiąc z przełącznika ‹ › (lista jest tam ukryta).
+  document.addEventListener("mobile-month", (ev) => {
+    const select = document.getElementById("expense-copy-month");
+    if (select) select.value = String(ev.detail);
+  });
+
   root.addEventListener("change", (ev) => {
     const t = ev.target;
     if (!t.matches(".exp-amount, .exp-paid")) return;
