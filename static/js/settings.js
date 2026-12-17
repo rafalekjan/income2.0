@@ -195,7 +195,7 @@ function jobFormBody(j) {
       <div class="field"><label for="job-start">Data rozpoczęcia</label><input type="date" id="job-start" required value="${j?.start_date ?? todayISO()}" /></div>
       <div class="field"><label for="job-end">Data zakończenia</label><input type="date" id="job-end" value="${j?.end_date ?? ""}" /></div>
     </div>
-    <p class="hint">Przy stałej kwocie miesięcznej godziny i stawka w Dochodach są nieaktywne, a przychód netto podpowiada się tą kwotą. „Zwroty kosztów” dodaje w Dochodach kolumnę na refakturowane koszty (np. wyjazdy): wchodzą do faktury i VAT, ale nie do dochodu.
+    <p class="hint">Przy stałej kwocie miesięcznej godziny i stawka w Dochodach są nieaktywne, a przychód netto podpowiada się tą kwotą. „Zwroty kosztów” dodaje w Dochodach kolumnę na refakturowane koszty (np. wyjazdy): liczą się do przychodu, dochodu i VAT, ale nie do podpowiedzi ZUS/PIT.
     </p>
     ${j ? '<div class="b2b-only rates-box" id="job-rates-box"></div>' : ""}`;
 }

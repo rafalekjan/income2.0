@@ -54,7 +54,7 @@ export async function render() {
     <div class="card expandable">
       <div class="card-head"><h2>Podsumowanie roczne</h2>${expandButton()}</div>
       <div class="table-scroll">
-        <table>
+        <table class="dash-years">
           <thead><tr>
             <th>Rok</th><th class="num">Dochód razem</th><th class="num">Śr. miesięczna</th><th class="num">UoP</th><th class="num">B2B przychód</th>
             <th class="num">ZUS</th><th class="num">PIT</th><th class="num">VAT</th><th class="num">Zaległości</th><th class="num">Wydatki</th>

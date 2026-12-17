@@ -915,3 +915,31 @@ input[type="month"]:disabled { background: var(--surface-2); color: var(--muted)
 @media (max-width: 640px) {
   table.m-grid .expense-cell input[type="text"] { width: 112px !important; }
 }
+
+/* Telefon: kompaktowy dashboard (komputer bez zmian). */
+@media (max-width: 640px) {
+  #view-dashboard .page-head .sub { display: none; }
+  #view-dashboard .kpis { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  #view-dashboard .kpi { padding: 10px 12px; gap: 3px; }
+  #view-dashboard .kpi.hero { grid-column: 1 / -1; }
+  #view-dashboard .kpi-icon { display: none; }
+  #view-dashboard .kpi-label { font-size: 11.5px; }
+  #view-dashboard .kpi-value { font-size: 17px; }
+  #view-dashboard .kpi.hero .kpi-value { font-size: 22px; }
+  #view-dashboard .kpi-sub { font-size: 11px; }
+  #view-dashboard .grid-2 { gap: 12px; margin-bottom: 12px !important; }
+  #view-dashboard .card { margin-bottom: 12px; }
+  #view-dashboard .card-head h2 { font-size: 15px; }
+  #view-dashboard .chart-wrap { height: 210px; }
+  /* Podsumowanie roczne: tylko Rok, Dochód, Śr. miesięczna i Wydatki. */
+  table.dash-years :is(th, td):nth-child(n+4):not(:last-child) { display: none; }
+  table.dash-years :is(th, td) { padding: 7px 6px; font-size: 13px; }
+  #view-dashboard .table-scroll:has(> .dash-years) { margin: 0; padding: 0; }
+}
+@media (max-width: 640px) {
+  #view-dashboard .kpi:last-child:nth-child(even) { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  table.dash-years :is(th, td) { padding: 6px 4px; font-size: 12px; letter-spacing: -.01em; }
+  table.dash-years th { font-size: 10.5px; }
+}

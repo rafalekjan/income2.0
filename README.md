@@ -45,12 +45,15 @@ przez Tailscale, czyli z dowolnej sieci.
     i od zmiany.
   - **Zwroty kosztów** (refaktura, np. wyjazdy): praca B2B z zaznaczonym
     „Zwroty kosztów” w Ustawieniach ma w Dochodach kolumnę „Zwrot”. Kwota
-    wchodzi do VAT należnego (i podpowiedzi VAT), ale nie do przychodu, PIT,
-    ZUS ani dochodu — to tylko oddane wydatki. Netto zostaje = godziny × stawka.
+    liczy się do przychodu B2B, dochodu i VAT należnego (koszty wyjazdów
+    wpisuj w Wydatkach). Nie wchodzi tylko do podpowiedzi ZUS i PIT.
+    Netto zostaje = godziny × stawka.
   - **Telefon** (ekran do 640 px): tabele Dochodów, opłat B2B i Wydatków
     pokazują jeden miesiąc naraz (przełącznik ‹ miesiąc ›), a kolumny
     układają się w listę „etykieta: pole”; prace nieaktywne w tym miesiącu są
-    ukryte. Wszystko siedzi w media query — na komputerze nic się nie zmienia.
+    ukryte. Dashboard jest kompaktowy (kafelki 2 w rzędzie, niższe wykresy,
+    w tabeli rocznej Rok / Dochód / Śr. miesięczna / Wydatki). Wszystko siedzi
+    w media query — na komputerze nic się nie zmienia.
   - Każda praca ma w tabeli Wpisów własny kolor tła i pionową kreskę
     oddzielającą jej kolumny, żeby pola różnych pracodawców się nie zlewały.
   - Pola dla miesięcy, w których dana praca nie była aktywna, są wyszarzone

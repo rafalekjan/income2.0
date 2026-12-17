@@ -62,13 +62,15 @@ def income_by_month(db: Session) -> tuple[dict[YearMonth, MonthIncome], dict]:
             month.uop += e.net_revenue
         elif e.invoiced:
             month = totals[(e.year, e.month)]
-            month.b2b += e.net_revenue
+            # Zwrot kosztów (refaktura) to wpływ na konto - liczy się do
+            # przychodu i dochodu; nie wchodzi tylko do podpowiedzi ZUS/PIT.
+            invoice_net = e.net_revenue + (e.expenses_refund or 0.0)
+            month.b2b += invoice_net
             if job.vat_payer:
-                # VAT należny liczy się od całej faktury, razem ze zwrotem kosztów.
-                month.vat_collected += (e.net_revenue + (e.expenses_refund or 0.0)) * vat_rates.get(e.year, default_vat_rate)
+                month.vat_collected += invoice_net * vat_rates.get(e.year, default_vat_rate)
         else:
             continue
-        month.by_job[job.id] += e.net_revenue
+        month.by_job[job.id] += e.net_revenue + (e.expenses_refund or 0.0)
 
     return totals, jobs
 

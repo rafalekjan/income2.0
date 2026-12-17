@@ -96,7 +96,7 @@ function renderJobsTable() {
   const fieldHeader = jobs.map((job, idx) => {
     const t = tintClass(idx);
     return isB2B(job)
-      ? `<th class="${t} group-start num">Godziny</th><th class="${t} num">Stawka/h</th><th class="${t} num">Netto</th>${job.has_refunds ? `<th class="${t} num" title="Zwrot kosztów (refaktura) — na fakturze z VAT, ale nie liczy się do dochodu">Zwrot</th>` : ""}<th class="${t} group-invoiced">Faktura</th>`
+      ? `<th class="${t} group-start num">Godziny</th><th class="${t} num">Stawka/h</th><th class="${t} num">Netto</th>${job.has_refunds ? `<th class="${t} num" title="Zwrot kosztów (refaktura) — liczy się do przychodu, dochodu i VAT; nie do podpowiedzi ZUS/PIT">Zwrot</th>` : ""}<th class="${t} group-invoiced">Faktura</th>`
       : `<th class="${t} group-start num">Kwota netto</th>`;
   }).join("");
 
@@ -321,9 +321,10 @@ function monthlyIncome() {
       const t = totals[entry.month];
       if (!isB2B(job)) { t.uop += entry.net_revenue; continue; }
       if (!entry.invoiced) continue;
-      t.b2b += entry.net_revenue;
-      // VAT należny od całej faktury (z refakturą), zwrot sam nie jest dochodem.
-      if (job.vat_payer) t.vat += (entry.net_revenue + (entry.expenses_refund || 0)) * view.vatRate;
+      // Zwrot kosztów (refaktura) liczy się do przychodu, dochodu i VAT należnego.
+      const invoiceNet = entry.net_revenue + (entry.expenses_refund || 0);
+      t.b2b += invoiceNet;
+      if (job.vat_payer) t.vat += invoiceNet * view.vatRate;
     }
   }
   return totals;
