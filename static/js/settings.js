@@ -30,8 +30,9 @@ async function renderJobs() {
   const container = document.getElementById("settings-jobs");
   const b2b = (j, v) => (j.type === "B2B" ? v : '<span class="muted">—</span>');
 
+  const endedCount = state.jobs.filter((j) => j.end_date).length;
   const rows = state.jobs.map((j) => `
-    <tr>
+    <tr class="${j.end_date ? "ended-job" : ""}">
       <td><b>${esc(j.name)}</b></td>
       <td><span class="badge ${j.type.toLowerCase()}">${j.type}</span></td>
       <td class="num">${b2b(j, currentRateCell(j))}</td>
@@ -56,10 +57,11 @@ async function renderJobs() {
       </div>
       ${state.jobs.length === 0
         ? `<div class="empty">${icon("briefcase")}<div>Nie masz jeszcze żadnej pracy.</div></div>`
-        : `<div class="table-scroll"><table>
+        : `<div class="table-scroll"><table class="jobs-table">
             <thead><tr><th>Nazwa</th><th>Typ</th><th class="num">Stawka/h</th><th class="num">Stała kwota/mies.</th><th>VAT</th><th>Start</th><th>Koniec</th><th></th></tr></thead>
             <tbody>${rows}</tbody>
-          </table></div>`}
+          </table></div>
+          ${endedCount ? `<button type="button" class="btn sm secondary m-only m-ended-toggle" data-action="toggle-ended">Pokaż zakończone (${endedCount})</button>` : ""}`}
     </div>`;
 }
 
@@ -452,6 +454,14 @@ export function init() {
       case "add-transfer": addTransfer(); break;
       case "remove-transfer": removeTransfer(btn.dataset.name); break;
       case "add-year": addYear(); break;
+      case "toggle-ended": {
+        // Telefon: zakończone prace są domyślnie schowane.
+        const card = btn.closest(".card");
+        const on = card.classList.toggle("show-ended");
+        const n = card.querySelectorAll("tr.ended-job").length;
+        btn.textContent = on ? "Ukryj zakończone" : `Pokaż zakończone (${n})`;
+        break;
+      }
       default: break;
     }
   });
