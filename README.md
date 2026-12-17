@@ -36,6 +36,13 @@ przez Tailscale, czyli z dowolnej sieci.
     miesiąca co praca/faktura (np. "Wrzesień" = opłaty za wrzesień) — bez
     żadnego przesunięcia; liczą się dopiero gdy w tym miesiącu była
     zafakturowana sprzedaż B2B.
+  - Kolumna **Wymiar** pokazuje wymiar czasu pracy w miesiącu (wg Kodeksu
+    pracy: 8 h za każdy dzień pn–pt poza świętami, minus 8 h za święto w
+    sobotę — oznaczone gwiazdką). Święta liczone są w aplikacji (także
+    ruchome, od Wielkanocy; Wigilia od 2025), bez pobierania z sieci. Ta sama
+    liczba jest szarą podpowiedzią w pustych polach godzin prac B2B — **Tab**
+    ją wpisuje; w miesiącu zmiany stawki podpowiedzi dzielą się na dni przed
+    i od zmiany.
   - Każda praca ma w tabeli Wpisów własny kolor tła i pionową kreskę
     oddzielającą jej kolumny, żeby pola różnych pracodawców się nie zlewały.
   - Pola dla miesięcy, w których dana praca nie była aktywna, są wyszarzone

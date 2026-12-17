@@ -4,7 +4,7 @@ import { state } from "./state.js";
 import { bindYearNav, expandButton, failed, kpi, pageHead, saved, skeleton, toast, yearNavHtml } from "./ui.js";
 import {
   MONTHS, MONTH_NUMBERS, currentYear, effectiveRate, esc, fmtDate, rateTransition, evalCalcExpr, fmtMoney, jobOverlapsYear,
-  monthActive, parseCalcInput, roundCell, sum, tintClass,
+  monthActive, parseCalcInput, roundCell, sum, tintClass, workingHours,
 } from "./utils.js";
 
 // Stan zakładki - dane tylko dla aktualnie oglądanego roku.
@@ -144,15 +144,18 @@ function renderJobsTable() {
       // W miesiącu zmiany stawki godziny wpisuje się w dwóch polach: przed
       // zmianą (stara stawka) i od dnia zmiany (nowa). Zapis: hours = suma,
       // hours_after = część po zmianie.
-      let hoursCell = `<input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(e.hours)}" />`;
+      // Podpowiedź = wymiar godzin miesiąca (tylko aktywna praca godzinowa);
+      // Tab w pustym polu ją wpisuje.
+      const hint = (h) => (active && !isFixed ? ` placeholder="${h}"` : "");
+      let hoursCell = `<input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(e.hours)}"${hint(workingHours(year, month).hours)} />`;
       if (tr) {
         const after = e.hours_after;
         const before = e.hours != null ? e.hours - (after ?? 0) : null;
         const lastBefore = fmtDate(year, month, tr.day - 1).slice(0, 5);
         const fromDay = fmtDate(year, month, tr.day).slice(0, 5);
         hoursCell = `<div class="hours-split">
-          <input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(before)}" title="Godziny do ${lastBefore} (stawka ${roundCell(tr.oldRate)} zł/h)" placeholder="do ${lastBefore}" />
-          <input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours2-${job.id}-${month}" value="${roundCell(after)}" title="Godziny od ${fromDay} (stawka ${roundCell(tr.newRate)} zł/h)" placeholder="od ${fromDay}" />
+          <input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours-${job.id}-${month}" value="${roundCell(before)}" title="Godziny do ${lastBefore} (stawka ${roundCell(tr.oldRate)} zł/h)"${hint(workingHours(year, month, 1, tr.day - 1).hours)} />
+          <input type="text" inputmode="decimal" class="f-hours ${hoursRateDim}" ${data} id="hours2-${job.id}-${month}" value="${roundCell(after)}" title="Godziny od ${fromDay} (stawka ${roundCell(tr.newRate)} zł/h)"${hint(workingHours(year, month, tr.day).hours)} />
         </div>`;
       }
 
@@ -164,7 +167,7 @@ function renderJobsTable() {
     }).join("");
 
     const anyActive = jobs.some((j) => monthActive(j, year, month));
-    return `<tr class="${anyActive ? "" : "inactive-month"}"><td class="month-col">${MONTHS[month - 1]}</td>${cells}</tr>`;
+    return `<tr class="${anyActive ? "" : "inactive-month"}"><td class="month-col">${MONTHS[month - 1]}</td>${normCell(year, month)}${cells}</tr>`;
   }).join("");
 
   container.innerHTML = `
@@ -173,15 +176,15 @@ function renderJobsTable() {
       <div class="table-scroll">
         <table class="grid-table entries-table">
           <thead>
-            <tr><th class="month-col"></th>${groupHeader}</tr>
-            <tr><th class="month-col">Miesiąc</th>${fieldHeader}</tr>
+            <tr><th class="month-col"></th><th class="norm-col"></th>${groupHeader}</tr>
+            <tr><th class="month-col">Miesiąc</th><th class="norm-col num" title="Wymiar czasu pracy wg Kodeksu pracy">Wymiar</th>${fieldHeader}</tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
       <details class="help"><summary>Wskazówki</summary>
         <p>W polach liczbowych możesz wpisać sumę, np. <code>1500+1600,5</code>.
-        Stawka/h pochodzi z historii stawek pracy — nową stawkę od wybranego dnia dodasz w <a href="#settings">Ustawieniach</a>, pod pracą. W miesiącu, w którym stawka zmienia się w trakcie, są dwa pola godzin: przed zmianą i od dnia zmiany — kwota netto sumuje obie części.
+        Stawka/h pochodzi z historii stawek pracy — nową stawkę od wybranego dnia dodasz w <a href="#settings">Ustawieniach</a>, pod pracą. Szara liczba w pustym polu godzin to wymiar czasu pracy — Tab ją wpisuje. W miesiącu, w którym stawka zmienia się w trakcie, są dwa pola godzin: przed zmianą i od dnia zmiany — kwota netto sumuje obie części.
         Wyszarzone pola to miesiące, w których praca nie była aktywna — wciąż można je edytować.</p>
       </details>
     </div>`;
@@ -190,6 +193,15 @@ function renderJobsTable() {
     toast(`Wyczyszczono ${toClear.length} nieaktywnych wpisów`);
     toClear.forEach(({ jobId, month }) => saveEntry(jobId, month));
   }
+}
+
+// Wymiar czasu pracy w miesiącu; święto w sobotę obniża go o 8 h (gwiazdka).
+function normCell(year, month) {
+  const { hours, saturdayHolidays } = workingHours(year, month);
+  const sat = saturdayHolidays.length
+    ? ` title="${saturdayHolidays.map((d) => `${fmtDate(year, month, d).slice(0, 5)} — święto w sobotę`).join(", ")}: −${8 * saturdayHolidays.length} h"`
+    : "";
+  return `<td class="norm-col num"${sat}>${hours} h${saturdayHolidays.length ? '<span class="norm-star">*</span>' : ""}</td>`;
 }
 
 // Miesiąc, w którym stawka zmienia się w trakcie: podświetlony, dopóki nie
@@ -448,6 +460,15 @@ export function init() {
     let value = (evalCalcExpr(hours.value) || 0) * (Number(rate.dataset.rate) || 0);
     if (hours2) value += (evalCalcExpr(hours2.value) || 0) * (Number(rate.dataset.rateNew) || 0);
     net.value = Math.round(value * 100) / 100 || "";
+  });
+
+  // Tab w pustym polu godzin wpisuje podpowiedź (wymiar) i zapisuje.
+  root.addEventListener("keydown", (ev) => {
+    const t = ev.target;
+    if (ev.key !== "Tab" || ev.shiftKey || !t.matches(".f-hours") || t.value.trim() !== "" || !t.placeholder) return;
+    t.value = t.placeholder;
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    t.dispatchEvent(new Event("change", { bubbles: true }));
   });
 
   root.addEventListener("change", (ev) => {

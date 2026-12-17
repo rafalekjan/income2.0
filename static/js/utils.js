@@ -103,3 +103,46 @@ export const fmtYM = (year, month) => `${String(month).padStart(2, "0")}.${year}
 export const tintClass = (idx) => `tint-${idx % 5}`;
 
 export const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+
+// ---------- Wymiar czasu pracy (Polska) ----------
+// Liczony jak w Kodeksie pracy: 8 h za każdy dzień pn–pt, który nie jest
+// świętem, minus 8 h za każde święto wypadające w sobotę.
+
+function easterSunday(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+const holidayCache = new Map();
+// Zbiór świąt ustawowo wolnych jako "M-D" (Wigilia wolna od 2025).
+export function polishHolidays(year) {
+  if (holidayCache.has(year)) return holidayCache.get(year);
+  const key = (dt) => `${dt.getUTCMonth() + 1}-${dt.getUTCDate()}`;
+  const easter = easterSunday(year);
+  const plus = (days) => new Date(easter.getTime() + days * 86400000);
+  const set = new Set(["1-1", "1-6", "5-1", "5-3", "8-15", "11-1", "11-11", "12-25", "12-26"]);
+  [0, 1, 49, 60].forEach((d) => set.add(key(plus(d)))); // Wielkanoc, pon. wielkanocny, Zielone Świątki, Boże Ciało
+  if (year >= 2025) set.add("12-24");
+  holidayCache.set(year, set);
+  return set;
+}
+
+// Wymiar godzin w dniach [fromDay, toDay] miesiąca (domyślnie cały miesiąc).
+// Zwraca { hours, saturdayHolidays: [dzień, ...] }.
+export function workingHours(year, month, fromDay = 1, toDay = 31) {
+  const holidays = polishHolidays(year);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  let hours = 0;
+  const saturdayHolidays = [];
+  for (let day = fromDay; day <= Math.min(toDay, last); day++) {
+    const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const holiday = holidays.has(`${month}-${day}`);
+    if (dow >= 1 && dow <= 5 && !holiday) hours += 8;
+    if (dow === 6 && holiday) { hours -= 8; saturdayHolidays.push(day); }
+  }
+  return { hours, saturdayHolidays };
+}
