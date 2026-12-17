@@ -54,7 +54,7 @@ przez Tailscale, czyli z dowolnej sieci.
     ukryte. Dashboard jest kompaktowy (kafelki 2 w rzędzie, niższe wykresy,
     w tabeli rocznej Rok / Dochód / Śr. miesięczna / Wydatki), Wydatki też
     (kafelki 2 w rzędzie, ciasne wiersze, „z poprzedniego miesiąca” uzupełnia
-    miesiąc z przełącznika ‹ ›). Wszystko siedzi
+    miesiąc z przełącznika ‹ ›) i Dochody (kafelki, ciasne wiersze). Wszystko siedzi
     w media query — na komputerze nic się nie zmienia.
   - Każda praca ma w tabeli Wpisów własny kolor tła i pionową kreskę
     oddzielającą jej kolumny, żeby pola różnych pracodawców się nie zlewały.
