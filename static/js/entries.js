@@ -72,7 +72,7 @@ async function loadYear() {
 }
 
 const emptyEntry = (jobId, month) => ({
-  id: null, job_id: jobId, year: view.year, month, hours: null, hourly_rate: null, net_revenue: 0, invoiced: false, notes: null,
+  id: null, job_id: jobId, year: view.year, month, hours: null, hourly_rate: null, net_revenue: 0, expenses_refund: null, invoiced: false, notes: null,
 });
 const emptyFee = (month) => ({
   year: view.year, month, zus_amount: 0, zus_paid: false, pit_amount: 0, pit_paid: false, vat_amount: 0, vat_paid: false, notes: null,
@@ -90,13 +90,13 @@ function renderJobsTable() {
   }
 
   const groupHeader = jobs.map((job, idx) =>
-    `<th colspan="${isB2B(job) ? 4 : 1}" class="${tintClass(idx)} group-start group-title">${esc(job.name)} <span class="badge ${job.type.toLowerCase()}">${job.type}</span></th>`
+    `<th colspan="${isB2B(job) ? (job.has_refunds ? 5 : 4) : 1}" class="${tintClass(idx)} group-start group-title">${esc(job.name)} <span class="badge ${job.type.toLowerCase()}">${job.type}</span></th>`
   ).join("");
 
   const fieldHeader = jobs.map((job, idx) => {
     const t = tintClass(idx);
     return isB2B(job)
-      ? `<th class="${t} group-start num">Godziny</th><th class="${t} num">Stawka/h</th><th class="${t} num">Netto</th><th class="${t} group-invoiced">Faktura</th>`
+      ? `<th class="${t} group-start num">Godziny</th><th class="${t} num">Stawka/h</th><th class="${t} num">Netto</th>${job.has_refunds ? `<th class="${t} num" title="Zwrot kosztów (refaktura) — na fakturze z VAT, ale nie liczy się do dochodu">Zwrot</th>` : ""}<th class="${t} group-invoiced">Faktura</th>`
       : `<th class="${t} group-start num">Kwota netto</th>`;
   }).join("");
 
@@ -109,7 +109,7 @@ function renderJobsTable() {
       // Wyszarzenie jest tylko wizualne - pole zostaje edytowalne. Ale jeśli
       // miesiąc jest nieaktywny, a leży tam jakaś wartość (np. z importu albo
       // sprzed zmiany dat pracy) - czyścimy ją, żeby nie było "widmowych" wpisów.
-      if (!active && stored && (stored.net_revenue || stored.hours || stored.hourly_rate || stored.invoiced)) {
+      if (!active && stored && (stored.net_revenue || stored.hours || stored.hourly_rate || stored.expenses_refund || stored.invoiced)) {
         e = emptyEntry(job.id, month);
         toClear.push({ jobId: job.id, month });
       }
@@ -163,6 +163,7 @@ function renderJobsTable() {
         <td class="${t} group-start group-hours">${hoursCell}</td>
         <td class="${t} group-rate ${reviewCls}"${reviewTitle}><input type="text" class="f-rate readonly ${tr ? "rate-split" : ""} ${hoursRateDim}" ${data} id="rate-${job.id}-${month}" value="${rateDisplay}" data-rate="${rateValue}" data-rate-new="${tr ? tr.newRate : ""}" readonly tabindex="-1" ${review ? "" : `title="${esc(rateTitle)}"`} /></td>
         <td class="${t} group-net ${reviewCls}"${reviewTitle}><input type="text" inputmode="decimal" class="f-net ${dim}" ${data} id="net-${job.id}-${month}" value="${netValue}" /></td>
+        ${job.has_refunds ? `<td class="${t} group-refund"><input type="text" inputmode="decimal" class="f-refund ${dim}" ${data} id="refund-${job.id}-${month}" value="${roundCell(e.expenses_refund)}" title="Zwrot kosztów (refaktura)" /></td>` : ""}
         <td class="${t} group-invoiced"><input type="checkbox" class="f-invoiced ${dim}" ${data} id="invoiced-${job.id}-${month}" ${e.invoiced ? "checked" : ""} title="Faktura wystawiona" /></td>`;
     }).join("");
 
@@ -319,7 +320,8 @@ function monthlyIncome() {
       if (!isB2B(job)) { t.uop += entry.net_revenue; continue; }
       if (!entry.invoiced) continue;
       t.b2b += entry.net_revenue;
-      if (job.vat_payer) t.vat += entry.net_revenue * view.vatRate;
+      // VAT należny od całej faktury (z refakturą), zwrot sam nie jest dochodem.
+      if (job.vat_payer) t.vat += (entry.net_revenue + (entry.expenses_refund || 0)) * view.vatRate;
     }
   }
   return totals;
@@ -393,6 +395,8 @@ async function saveEntry(jobId, month) {
       payload.hours_after = after;
     }
     payload.hourly_rate = Number(field("rate").dataset.rate) || null;
+    if (field("refund")) payload.expenses_refund = parseCalcInput(field("refund")) || null;
+    else payload.expenses_refund = view.byJob[jobId]?.[month]?.expenses_refund ?? null;
     payload.invoiced = field("invoiced").checked;
   }
   try {
@@ -473,7 +477,7 @@ export function init() {
 
   root.addEventListener("change", (ev) => {
     const t = ev.target;
-    if (t.matches(".f-hours, .f-net, .f-invoiced")) {
+    if (t.matches(".f-hours, .f-net, .f-refund, .f-invoiced")) {
       saveEntry(Number(t.dataset.job), Number(t.dataset.month));
       return;
     }

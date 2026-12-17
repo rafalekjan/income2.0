@@ -17,7 +17,9 @@ def suggest_b2b_fees(
     settings: YearSettings,
     has_active_uop: bool,
     any_vat_payer: bool,
+    refunds: float = 0.0,
 ) -> dict:
+    """`refunds` - zwroty kosztów z faktur: tylko do VAT, nie do ZUS/PIT."""
     total_net_revenue = max(total_net_revenue, 0.0)
 
     if total_net_revenue <= 0:
@@ -36,7 +38,7 @@ def suggest_b2b_fees(
         pit_base = max(total_net_revenue - zus_spoleczny, 0.0)
         pit_amount = round(pit_base * settings.pit_rate, 2)
 
-    vat_amount = round(total_net_revenue * settings.vat_rate, 2) if any_vat_payer else 0.0
+    vat_amount = round((total_net_revenue + refunds) * settings.vat_rate, 2) if any_vat_payer else 0.0
 
     return {"zus_amount": zus_amount, "pit_amount": pit_amount, "vat_amount": vat_amount}
 

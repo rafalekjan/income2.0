@@ -19,6 +19,7 @@ class JobBase(BaseModel):
     default_hourly_rate: float | None = None
     fixed_monthly_net: float | None = None
     vat_payer: bool = False
+    has_refunds: bool = False
     start_date: date
     end_date: date | None = None
 
@@ -34,6 +35,7 @@ class JobUpdate(BaseModel):
     type: JobType | None = None
     fixed_monthly_net: float | None = None
     vat_payer: bool | None = None
+    has_refunds: bool | None = None
     start_date: date | None = None
     end_date: date | None = None
 
@@ -69,6 +71,7 @@ class EntryUpsert(BaseModel):
     month: Month
     hours: float | None = None
     hours_after: float | None = None
+    expenses_refund: float | None = None
     hourly_rate: float | None = None
     net_revenue: float = 0.0
     invoiced: bool = False
@@ -83,6 +86,7 @@ class EntryOut(BaseModel):
     month: int
     hours: float | None
     hours_after: float | None = None
+    expenses_refund: float | None = None
     hourly_rate: float | None
     net_revenue: float
     invoiced: bool

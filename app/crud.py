@@ -275,6 +275,21 @@ def total_invoiced_b2b_revenue(db: Session, year: int, month: int) -> float:
     return sum(e.net_revenue for e in db.scalars(stmt))
 
 
+def total_invoiced_b2b_refunds(db: Session, year: int, month: int) -> float:
+    """Zwroty kosztów na fakturach B2B w miesiącu - tylko do VAT należnego."""
+    stmt = (
+        select(models.MonthlyEntry)
+        .join(models.Job)
+        .where(
+            models.Job.type == models.JobType.B2B,
+            models.MonthlyEntry.year == year,
+            models.MonthlyEntry.month == month,
+            models.MonthlyEntry.invoiced.is_(True),
+        )
+    )
+    return sum(e.expenses_refund or 0.0 for e in db.scalars(stmt))
+
+
 # ---------- Opłaty B2B ----------
 
 def get_b2b_fees_for_year(db: Session, year: int) -> list[models.MonthlyB2BFees]:

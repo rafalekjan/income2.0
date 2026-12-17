@@ -64,7 +64,8 @@ def income_by_month(db: Session) -> tuple[dict[YearMonth, MonthIncome], dict]:
             month = totals[(e.year, e.month)]
             month.b2b += e.net_revenue
             if job.vat_payer:
-                month.vat_collected += e.net_revenue * vat_rates.get(e.year, default_vat_rate)
+                # VAT należny liczy się od całej faktury, razem ze zwrotem kosztów.
+                month.vat_collected += (e.net_revenue + (e.expenses_refund or 0.0)) * vat_rates.get(e.year, default_vat_rate)
         else:
             continue
         month.by_job[job.id] += e.net_revenue

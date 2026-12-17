@@ -116,11 +116,14 @@ def run_migrations():
         _add_column(conn, "monthly_entries", entry_cols, "invoiced", "BOOLEAN NOT NULL DEFAULT 1")
         # Godziny po zmianie stawki w trakcie miesiąca (część `hours` liczona nową stawką).
         _add_column(conn, "monthly_entries", entry_cols, "hours_after", "REAL")
+        # Zwrot kosztów (refaktura, np. wyjazdy) - na fakturze z VAT, ale nie dochód.
+        _add_column(conn, "monthly_entries", entry_cols, "expenses_refund", "REAL")
         if "zus_amount" in entry_cols:
             _migrate_per_job_fees(conn)
 
         jobs_cols = _columns(conn, "jobs")
         _add_column(conn, "jobs", jobs_cols, "fixed_monthly_net", "REAL")
+        _add_column(conn, "jobs", jobs_cols, "has_refunds", "BOOLEAN NOT NULL DEFAULT 0")
         # Przychód liczy się zawsze do miesiąca pracy/faktury - termin
         # płatności klienta przestał być potrzebny.
         _drop_column(conn, "jobs", jobs_cols, "payment_term_months")

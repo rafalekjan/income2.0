@@ -25,6 +25,8 @@ class Job(Base):
     type: Mapped[JobType] = mapped_column(Enum(JobType))
     default_hourly_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     vat_payer: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Pokazuj kolumnę "Zwrot kosztów" w Dochodach (refakturowane wyjazdy itp.).
+    has_refunds: Mapped[bool] = mapped_column(Boolean, default=False)
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Część umów B2B ma stałą kwotę miesięczną zamiast rozliczenia godzinowego.
@@ -78,6 +80,9 @@ class MonthlyEntry(Base):
     # Miesiąc ze zmianą stawki w trakcie: ile z `hours` przypada po zmianie
     # (nowa stawka). `hours` to zawsze suma godzin w miesiącu.
     hours_after: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Zwrot kosztów refakturowany klientowi: wchodzi do faktury i VAT należnego,
+    # ale nie do przychodu/dochodu (to tylko oddane wydatki).
+    expenses_refund: Mapped[float | None] = mapped_column(Float, nullable=True)
     hourly_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     net_revenue: Mapped[float] = mapped_column(Float, default=0.0)
     invoiced: Mapped[bool] = mapped_column(Boolean, default=False)

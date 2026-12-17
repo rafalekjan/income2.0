@@ -21,7 +21,8 @@ def suggest(year: int, month: int, db: Session = Depends(get_db)):
     settings = crud.get_year_settings(db, year)
     uop = crud.has_active_uop(db, year, month)
     vat_payer = crud.any_active_vat_payer(db, year, month)
-    suggestion = suggest_b2b_fees(total_revenue, settings, uop, vat_payer)
+    refunds = crud.total_invoiced_b2b_refunds(db, year, month)
+    suggestion = suggest_b2b_fees(total_revenue, settings, uop, vat_payer, refunds)
     return schemas.SuggestedFees(**suggestion)
 
 

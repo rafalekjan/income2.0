@@ -189,12 +189,13 @@ function jobFormBody(j) {
         </select>
       </div>
       <div class="field b2b-only check"><input type="checkbox" id="job-vat-payer" ${j?.vat_payer ? "checked" : ""} /><label for="job-vat-payer">Płatnik VAT</label></div>
+      <div class="field b2b-only check"><input type="checkbox" id="job-has-refunds" ${j?.has_refunds ? "checked" : ""} /><label for="job-has-refunds">Zwroty kosztów (kolumna w Dochodach)</label></div>
       ${j ? "" : `<div class="field b2b-only"><label for="job-rate">Stawka/h od rozpoczęcia</label><input type="text" inputmode="decimal" id="job-rate" /></div>`}
       <div class="field b2b-only"><label for="job-fixed-net">Stała kwota netto/mies.</label><input type="text" inputmode="decimal" id="job-fixed-net" placeholder="opcjonalnie" value="${roundCell(j?.fixed_monthly_net)}" /></div>
       <div class="field"><label for="job-start">Data rozpoczęcia</label><input type="date" id="job-start" required value="${j?.start_date ?? todayISO()}" /></div>
       <div class="field"><label for="job-end">Data zakończenia</label><input type="date" id="job-end" value="${j?.end_date ?? ""}" /></div>
     </div>
-    <p class="hint">Przy stałej kwocie miesięcznej godziny i stawka w Dochodach są nieaktywne, a przychód netto podpowiada się tą kwotą.
+    <p class="hint">Przy stałej kwocie miesięcznej godziny i stawka w Dochodach są nieaktywne, a przychód netto podpowiada się tą kwotą. „Zwroty kosztów” dodaje w Dochodach kolumnę na refakturowane koszty (np. wyjazdy): wchodzą do faktury i VAT, ale nie do dochodu.
     </p>
     ${j ? '<div class="b2b-only rates-box" id="job-rates-box"></div>' : ""}`;
 }
@@ -220,6 +221,7 @@ function openJobForm(job = null) {
         type: q("job-type").value,
         fixed_monthly_net: isB2B ? parseCalcInput(q("job-fixed-net")) || null : null,
         vat_payer: isB2B ? q("job-vat-payer").checked : false,
+        has_refunds: isB2B ? q("job-has-refunds").checked : false,
         start_date: q("job-start").value,
         end_date: q("job-end").value || null,
       };
