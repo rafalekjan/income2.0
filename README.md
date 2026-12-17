@@ -56,7 +56,8 @@ przez Tailscale, czyli z dowolnej sieci.
     (kafelki 2 w rzędzie, ciasne wiersze, „z poprzedniego miesiąca” uzupełnia
     miesiąc z przełącznika ‹ ›), Dochody (kafelki, ciasne wiersze) i Ustawienia
     (tylko aktywne prace — zakończone pod „Pokaż zakończone”, pola roku po dwa
-    w rzędzie, krótsze tabele). Wszystko siedzi
+    w rzędzie, krótsze tabele). Okna dialogowe są kompaktowe, a przyciski
+    „Anuluj”/„Zapisz” zawsze widać na dole. Wszystko siedzi
     w media query — na komputerze nic się nie zmienia.
   - Każda praca ma w tabeli Wpisów własny kolor tła i pionową kreskę
     oddzielającą jej kolumny, żeby pola różnych pracodawców się nie zlewały.

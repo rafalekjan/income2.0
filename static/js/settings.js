@@ -136,8 +136,8 @@ function openRateForm(job, rate = null) {
           <input type="text" inputmode="decimal" id="rate-value" required value="${rate ? roundCell(rate.hourly_rate) : ""}" /></div>
       </div>
       <p class="hint">Stawka zmieni się we wpisach do następnej zmiany stawki (netto = godziny × stawka).
-      Zmiana od 1. dnia działa od tego miesiąca. <b>Zmiana w trakcie miesiąca</b> — ten miesiąc zostaje ze starą stawką
-      i podświetli się na czerwono w Dochodach do ręcznej poprawki; nowa stawka od kolejnego miesiąca.
+      Zmiana od 1. dnia działa od tego miesiąca. <b>Zmiana w trakcie miesiąca</b> — w tym miesiącu Dochody pokażą
+      stawkę „stara/nowa” i dwa pola godzin (przed zmianą i od dnia zmiany); nowa stawka pełna od kolejnego miesiąca.
       <b>Miesiące z zaznaczoną fakturą zostają bez zmian.</b> Jedna zmiana na miesiąc.</p>`,
     submitText: "Zapisz stawkę",
     onMount: (form) => form.querySelector("#rate-value").focus(),

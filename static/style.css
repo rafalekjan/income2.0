@@ -1050,3 +1050,38 @@ input[type="month"]:disabled { background: var(--surface-2); color: var(--muted)
   table.years-table :is(th, td) { padding: 6px 4px; font-size: 12.5px; }
   #view-settings .table-scroll:has(> .years-table) { margin: 8px 0 0 !important; padding: 0; }
 }
+
+/* Telefon: kompaktowe okna dialogowe; przyciski zawsze widoczne na dole. */
+@media (max-width: 640px) {
+  dialog.modal, dialog.modal.wide { width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 16px); }
+  dialog.modal > form, dialog.modal[open]:not(:has(> form)) { display: flex; flex-direction: column; max-height: calc(100dvh - 18px); }
+  dialog.modal .modal-body { padding: 14px 14px 6px; overflow-y: auto; flex: 1; min-height: 0; }
+  dialog.modal .modal-body h2 { font-size: 16px; margin-bottom: 4px; }
+  dialog.modal .modal-body > div[style] { margin-top: 10px !important; }
+  dialog.modal .modal-body p { font-size: 13.5px; margin-bottom: 8px; }
+  dialog.modal .modal-foot { padding: 10px 14px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+  dialog.modal .modal-foot .btn { flex: 1; justify-content: center; height: 40px; }
+
+  dialog.modal .form-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  dialog.modal .form-grid .field.check { grid-column: 1 / -1; padding-top: 0; }
+  dialog.modal .form-grid:not(:has(#job-rate)) .field:has(#job-fixed-net) { grid-column: 1 / -1; }
+  dialog.modal .field { gap: 4px; }
+  dialog.modal .field > label, dialog.modal .field-label { font-size: 11.5px; }
+  dialog.modal .field input, dialog.modal .field select { height: 38px; font-size: 16px; }
+  dialog.modal .hint { font-size: 11.5px; line-height: 1.35; margin: 8px 0 0; }
+
+  /* Historia stawek w oknie pracy */
+  dialog.modal .rates-box { margin-top: 10px; padding-top: 10px; }
+  dialog.modal .rates-box h3, dialog.modal .rates-box h2 { font-size: 14px; }
+  dialog.modal .rates-table td { padding: 5px 4px; font-size: 13px; }
+}
+@media (max-width: 640px) {
+  dialog.modal .rates-table { width: 100%; }
+  dialog.modal .rates-table td { white-space: normal; }
+  dialog.modal .rates-table td:first-child .muted { display: block; font-size: 11.5px; }
+  dialog.modal .rates-table .row-actions { gap: 0; }
+  dialog.modal .rates-table .row-actions .btn { width: 30px; height: 30px; padding: 0; }
+}
+@media (max-width: 640px) {
+  dialog.modal .hint { white-space: normal; }
+}
